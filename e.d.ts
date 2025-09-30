@@ -63,6 +63,7 @@ declare namespace vanilla {
         type: 'dynamic' | 'static'
         parent: ParentDescriptor
         node: N
+        markerNode?: Comment
         component: C
         errorBoundaryComponent?: Component | ((e: Error) => string | DefinedComponent | StaticComponent | Falsy)
         renderErrorBoundary?: (e: Error) => void

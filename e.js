@@ -108,7 +108,7 @@ function errb(component, recoverComponent) {
 // It could be the case, when partial update is not what user wants
 // Also, it deduplicates equal updates without user noticing any difference
 const CURRENT_CYCLE = { key: Symbol(), planned: false }
-/** @type {WeakMap<Symbol, Map<string, () => void>} */
+/** @type {WeakMap<Symbol, Map<string, () => void>>} */
 const UPDATES_MAP = new WeakMap()
 UPDATES_MAP.set(CURRENT_CYCLE.key, new Map())
 
@@ -139,10 +139,11 @@ function planNextCycle() {
 /** @param {vanilla.Binding} binding */
 function scheduleNextUpdate(binding) {
     assert(UPDATES_MAP.has(CURRENT_CYCLE.key), 'Cannot find updates key for curreny cycle')
-    const { id, symbol, key, type, attributeName = '' } = binding
+    const { id, symbol, key, type } = binding
     // key to deduplicate update of the same element
     // e.g. conditional component that subscribed to more than one state fields
-    const updateKey = `${id}:${symbol.description}:${key}:${type}:${attributeName}`
+    let updateKey = `${id}:${symbol.description}:${key}:${type}`
+    if (binding.type === 'attribute') updateKey += `:${binding.attributeName}`
     UPDATES_MAP.get(CURRENT_CYCLE.key).set(updateKey, binding.updateFunction)
 
     planNextCycle()
@@ -545,7 +546,6 @@ const typeUpdateFunction = withErrorBoundary((descriptor) => {
         }
     }
 
-    // TODO: handle and test handlers updates
     const newElem = createElement({ type: newType, attrs })
     const prevElem = descriptor.node
     newElem.replaceChildren(...prevElem.childNodes)
@@ -579,9 +579,9 @@ function unbindAndDelete(descriptor, options) {
 
     descriptor.bindings = descriptor.bindings.filter((b) => !options.deleteComponentBinding && b.type === 'component')
 
-    if (options?.deleteMarker) {
-        const marker = getMarkerNode(descriptor)
-        if (marker) descriptor.parent.node.removeChild(marker)
+    if (options?.deleteMarker && descriptor.markerNode) {
+        descriptor.parent.node.removeChild(descriptor.markerNode)
+        delete descriptor.markerNode
     }
 
     // TODO: optimize
@@ -737,122 +737,74 @@ const childrenUpdateFunction = withErrorBoundary((descriptor) => {
     console.log('prev children', descriptor.children.map((c) => c.rendered))
 
     const prevDescriptors = descriptor.children
-    // considering several children could have the same key
+    const prevDescriptorsKeys = childrenToKeys(descriptor.children.map(d => d.component))
+    const newChildrenKeys = childrenToKeys(newChildren)
+
     const prevDescriptorsByKey = prevDescriptors.reduce((m, d, i) => {
-        const key = getKeyFromAttributes(d.rendered, i)
-        if (!m.has(key)) {
-            m.set(key, [])
-        }
-        m.get(key).push(d)
+        const key = prevDescriptorsKeys[i]
+        m.set(key, d)
         return m
-    }, /** @type {Map<string, Array<vanilla.ComponentDescriptor>>} */ new Map())
+    }, /** @type {Map<string, vanilla.ComponentDescriptor>} */(new Map()))
 
     const newDescriptors = newChildren.map((nc, i) => {
-        const key = getKeyFromAttributes(nc, i)
-        // TODO: optimize shift()
-        const prev = (prevDescriptorsByKey.get(key) || []).shift()
-        if (!prev) return render(nc, descriptor, { appendImmediately: false })
-        return prev
-    })
-    const newIdToChild = new Map(newDescriptors.map((d) => [d.id, d]))
-    const elementsToRemove = prevDescriptors.filter((d) => !newIdToChild.has(d.id))
-    elementsToRemove.forEach((d) => {
-        unbindAndDelete(d, { deleteMarker: true })
+        const key = newChildrenKeys[i]
+        const prev = prevDescriptorsByKey.get(key)
+        if (prev) return prev
+        return render(nc, /** @type {vanilla.ParentDescriptor} */(descriptor), { appendImmediately: false })
     })
 
-    const fragment = document.createDocumentFragment();
-    for (const newDescriptor of newDescriptors) {
-        fragment.appendChild(newDescriptor.node)
-        if (newDescriptor.type === 'dynamic') fragment.appendChild(new Comment(newDescriptor.id))
-    }
+    const oldOrder = prevDescriptors.map((descriptor, i) => ({ key: prevDescriptorsKeys[i], descriptor }))
+    const newOrder = newDescriptors.map((descriptor, i) => ({ key: newChildrenKeys[i], descriptor }))
 
-    // TODO: optimize nodes update. Currently it just reappends elements
+    updateChildrenOrder(descriptor, oldOrder, newOrder)
 
-    // const newIdToDescriptor = new Map(newDescriptors.map((d) => [d.id, d]))
-
-    /** @type {Record<vanilla.UpdateOperation['type'], number>} */
-    // const priorities = {
-    //     remove: 1,
-    //     move: 2,
-    //     insert: 3
-    // }
-    // const DOMOperations = getOptimalDOMOperations(prevDescriptors, newDescriptors)
-    // console.log('DOMOperations', DOMOperations)
-    // DOMOperations.operations
-    //     .sort((a, b) => priorities[a.type] - priorities[b.type])
-    //     .forEach((op) => {
-    //         if (op.type === 'remove') {
-    //             const prevDescriptor = prevIdToDescriptor.get(op.descriptorId)
-    //             assert(Boolean(prevDescriptor), 'Descriptor should exist')
-    //             unbindAndDelete(prevDescriptor)
-    //             return
-    //         }
-    //         if (op.type === 'move') {
-    //             const prevDescriptor = prevIdToDescriptor.get(op.descriptorId)
-    //             assert(Boolean(prevDescriptor), 'Descriptor should exist')
-    //             assert(descriptor.node.nodeType !== Node.TEXT_NODE, 'Cannot move children on a text node')
-    //             descriptor.node.insertBefore(prevDescriptor.node, /** @type {HTMLElement} */(descriptor.node).children[op.toIndex + 1])
-    //             return
-    //         }
-    //         if (op.type === 'insert') {
-    //             const newDescriptor = newIdToDescriptor.get(op.descriptorId)
-    //             assert(Boolean(newDescriptor), 'New descriptor should exist')
-    //             if (op.insertAfter.type === 'after') {
-    //                 const insertAfterDescriptor = prevIdToDescriptor.get(op.insertAfter.descriptorId)
-    //                 const insertBefore = insertAfterDescriptor ? insertAfterDescriptor.node.nextSibling : undefined
-    //                 descriptor.node.insertBefore(newDescriptor.node, insertBefore)
-    //                 return
-    //             }
-    //
-    //             if (op.insertAfter.type === 'before') {
-    //                 const insertBeforeDescriptor = prevIdToDescriptor.get(op.insertAfter.descriptorId)
-    //                 descriptor.node.insertBefore(newDescriptor.node, insertBeforeDescriptor ? insertBeforeDescriptor.node : undefined)
-    //                 return
-    //             }
-    //
-    //             if (op.insertAfter.type === 'beginning') {
-    //                 descriptor.node.insertBefore(newDescriptor.node, descriptor.node.firstChild)
-    //                 return
-    //             }
-    //         }
-    //     })
-
-
-    ;/** @type {HTMLElement} */(descriptor.node).innerHTML = null;
-    descriptor.node.appendChild(fragment)
     descriptor.children = newDescriptors;
-
     console.log('Children updated', prevDescriptors, newChildren)
     console.groupEnd()
 })
 
+/** @param {Array<vanilla.Component>} children
+    * @returns {Array<string|number>}*/
+function childrenToKeys(children) {
+    const keysTracker = new Map()
+    const keys = []
+    for (let i = 0; i < children.length; i++) {
+        const key = getKeyFromAttributes(children[i])
+        if (!keysTracker.has(key)) keysTracker.set(key, 1)
+        const currentCount = keysTracker.get(key)
+        keys.push(`${key}::${currentCount}`)
+        keysTracker.set(key, currentCount + 1)
+    }
+    return keys
+}
+
+const DEFAULT_KEY = 'e:key'
 /** @param {vanilla.Component | vanilla.TextComponent | vanilla.StaticComponent | void} comp
-    * @param {number} index
     * @returns {string | number} */
-function getKeyFromAttributes(comp, index) {
+function getKeyFromAttributes(comp) {
     const component = typeof comp === 'function'
         ? comp()
         : comp
 
-    if (!component) return index
-    if (typeof component === 'string') return component
+
+    if (!component) return DEFAULT_KEY
+    if (typeof component === 'string') return component || DEFAULT_KEY
     if (typeof component === 'object' && component.type === 'textnode') {
         const children = typeof component.children === 'function'
             ? component.children()
             : component.children
 
-        return /** @type {string} */(children)
+        return /** @type {string} */(children) || DEFAULT_KEY
     }
 
     let attrs;
     attrs = typeof component === 'object' ? component.attrs : {}
     if (typeof attrs === 'function') attrs = attrs()
 
-    // FIXME: do not use index implicitly, doesnt make any sense
-    let key;
-    key = (attrs && (typeof attrs.key !== 'undefined')) ? attrs.key : index
+    let key = undefined
+    if (attrs && (typeof attrs.key !== 'undefined')) key = attrs.key
     if (typeof key === 'function') key = key()
-    return key
+    return key || DEFAULT_KEY
 }
 
 /** @param {vanilla.ComponentDescriptor} descriptor
@@ -924,9 +876,8 @@ function renderAndBindConditional(descriptor, r) {
         }
     }
 
-    const marker = getMarkerNode(descriptor)
-    assert(!!marker, 'Cannot insert dynamic component without a marker')
-    descriptor.parent.node.insertBefore(descriptor.node, marker)
+    assert(!!descriptor.markerNode, 'Cannot insert dynamic component without a marker')
+    descriptor.parent.node.insertBefore(descriptor.node, descriptor.markerNode)
 
     if (typeof descriptor.lifecycleHook.onMount === 'function') {
         const result = descriptor.lifecycleHook.onMount()
@@ -934,16 +885,6 @@ function renderAndBindConditional(descriptor, r) {
     }
 
     return descriptor
-}
-
-/** @param {vanilla.ComponentDescriptor} childDescriptor
-    * @returns {Comment | void} commentNode */
-function getMarkerNode(childDescriptor) {
-    for (const node of childDescriptor.parent.node.childNodes) {
-        if (node.nodeType === Node.COMMENT_NODE && /** @type {Comment} */(node).data === childDescriptor.id) {
-            return /** @type {Comment} */ (node)
-        }
-    }
 }
 
 /** @template T
@@ -956,8 +897,21 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
     console.log('[EVAL]', descriptor, type)
     if (!descriptor) console.warn('absent descriptor', update, type, arg0)
     window.__APP_STATE.lastSymbols.length = 0
+
+    /** @type {Error|undefined} */
+    let err;
     /** @type {T} */
-    const result = update.call(update)
+    let result;
+
+    // exception could be thrown during eval,
+    // but we want to register any bindings anyway
+    // and throw afterwards
+    try {
+        result = update.call(update)
+    } catch (e) {
+        err = e
+    }
+
 
     /// FIXME: This approach creates a lot of unnecessary bindings, when 'children' is statically rendered
     // which means on every 'EVAL' call, every child property call is also bond to 'children' update
@@ -989,6 +943,7 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
                             if (binding.id === d.id) {
                                 console.log('[EARLY EXIT]')
                                 // window.__APP_STATE.lastSymbols.length = 0
+                                if (err) throw err
                                 return result
                             }
                         }
@@ -1001,7 +956,7 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
         /** @type {vanilla.Binding | void} */
         let binding;
         switch (type) {
-            case "type":
+            case "type": {
                 /** @type {vanilla.TypeBinding} */
                 const typeBinding = {
                     id: descriptor.id,
@@ -1013,8 +968,9 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
                 }
                 binding = typeBinding
                 break;
-            case "component": {
+            }
 
+            case "component": {
                 /** @type {vanilla.ComponentBinding} */
                 const componentBinding = {
                     id: descriptor.id,
@@ -1027,7 +983,8 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
                 binding = componentBinding
                 break;
             }
-            case "attributes":
+
+            case "attributes": {
                 /** @type {vanilla.AttributesBinding} */
                 const attributesBinding = {
                     id: descriptor.id,
@@ -1039,7 +996,9 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
                 }
                 binding = attributesBinding;
                 break
-            case "attribute":
+            }
+
+            case "attribute": {
                 /** @type {vanilla.AttributeBinding} */
                 const attributeBinding = {
                     id: descriptor.id,
@@ -1052,7 +1011,9 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
                 }
                 binding = attributeBinding
                 break
-            case "children":
+            }
+
+            case "children": {
                 /** @type {vanilla.ChildrenBinding} */
                 const childrenBinding = {
                     id: descriptor.id,
@@ -1064,6 +1025,8 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
                 }
                 binding = childrenBinding
                 break
+            }
+
             default:
                 throw new Error(`Unknown binding type: ${type}`)
         }
@@ -1082,6 +1045,9 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
         state[key].push(binding)
     }
     window.__APP_STATE.lastSymbols.length = 0
+
+    if (err) throw err
+
     return result
 }
 
@@ -1128,7 +1094,10 @@ function render(component, parent, options) {
 
             // render regardless of function result
             // and before eval, because it could throw
-            if (appendImmediately) parent.node.appendChild(new Comment(descriptor.id))
+            if (appendImmediately) {
+                descriptor.markerNode = new Comment(descriptor.id)
+                parent.node.appendChild(descriptor.markerNode)
+            }
 
             descriptor.type = 'dynamic'
             const result = evalAndBindUpdate(descriptor, /** @type {() => (vanilla.DefinedComponent | vanilla.Falsy)} */(component), 'component')
@@ -1235,9 +1204,8 @@ function render(component, parent, options) {
             }
         }
 
-
         if (appendImmediately) {
-            if (descriptor.type === 'dynamic') parent.node.insertBefore(descriptor.node, getMarkerNode(descriptor) || undefined)
+            if (descriptor.type === 'dynamic') parent.node.insertBefore(descriptor.node, descriptor.markerNode)
             else parent.node.appendChild(descriptor.node)
 
             if (typeof descriptor.lifecycleHook.onMount === 'function') {
@@ -1267,8 +1235,7 @@ function renderErrorBoundary(descriptor, err) {
     descriptor.node = undefined
     descriptor.rendered = undefined
 
-    const marker = getMarkerNode(descriptor)
-    const renderResult = renderUnbindedComponent(descriptor.errorBoundaryComponent(err), descriptor.parent.node, marker)
+    const renderResult = renderUnbindedComponent(descriptor.errorBoundaryComponent(err), descriptor.parent.node, descriptor.markerNode)
 
     descriptor.rendered = { ...renderResult.rendered, errorBoundaryRendered: true }
     descriptor.node = renderResult.node
@@ -1386,8 +1353,7 @@ function rerender(descriptor) {
         if (oldNode && descriptor.parent.node.contains(oldNode)) {
             descriptor.parent.node.replaceChild(descriptor.node, oldNode)
         } else if (descriptor.type === 'dynamic') {
-            const marker = getMarkerNode(descriptor)
-            assert(!!marker, 'Cannot insert dynamic node without marker')
+            assert(!!descriptor.markerNode, 'Cannot insert dynamic node without marker')
         } else {
             const renderedChildren = descriptor.parent.children
                 .filter((d) => d.node && descriptor.parent.node.contains(d.node))
@@ -1504,18 +1470,21 @@ const renderUnbinded = withErrorBoundary((descriptor, component) => {
             if (!child) {
                 render(rendered.children[i], /** @type {vanilla.ParentDescriptor} */(descriptor), { appendImmediately: true })
             } else {
+                if (child.type === 'dynamic') {
+                    delete child.markerNode
+                    child.markerNode = new Comment(child.id)
+                    descriptor.node.appendChild(child.markerNode)
+                }
                 renderUnbinded(child, rendered.children[i])
-                if (child.type === 'dynamic') descriptor.node.appendChild(new Comment(child.id))
             }
         }
         rendered.children = children
     }
     descriptor.rendered = /** @type {vanilla.TextComponent | vanilla.StaticComponent } */ (rendered)
 
-    const marker = getMarkerNode(descriptor)
-
-    if (marker) {
-        descriptor.parent.node.insertBefore(descriptor.node, marker)
+    console.log('about to insert', descriptor.id, descriptor.node, descriptor.markerNode)
+    if (descriptor.markerNode) {
+        descriptor.parent.node.insertBefore(descriptor.node, descriptor.markerNode)
     } else {
         descriptor.parent.node.appendChild(descriptor.node)
     }
@@ -1527,6 +1496,16 @@ const renderUnbinded = withErrorBoundary((descriptor, component) => {
 function recoverComponent(descriptor) {
     console.group('[RECOVER]', descriptor.id)
     assert(descriptor.rendered && descriptor.rendered.errorBoundaryRendered, 'Cannot recover actual component')
+
+    // check the parent
+    // if it has thrown previously, trying to recover will lead to errors
+    let cur = descriptor.parent
+    while (cur.id !== ROOT_DESCRIPTOR_ID) {
+        // return early if parent element has thrown
+        if (cur.rendered && cur.rendered.errorBoundaryRendered) return
+        cur = cur.parent
+    }
+
 
     if (document.body.contains(descriptor.node)) {
         console.log('Removing error boundary component')
@@ -1886,176 +1865,90 @@ class ArrayWithNotify {
     }
 }
 
-/** @param {vanilla.ComponentDescriptor[]} prevDescriptors
-  * @param {vanilla.ComponentDescriptor[]} newDescriptors */
-// function getOptimalDOMOperations(prevDescriptors, newDescriptors) {
-//     // Step 1: Categorize elements
-//     const oldSet = new Set(prevDescriptors.map((d) => d.id))
-//     const newSet = new Set(newDescriptors.map((d) => d.id))
-//
-//     const toRemove = prevDescriptors.filter((d) => !newSet.has(d.id));
-//     const toAdd = newDescriptors.filter((d) => !oldSet.has(d.id));
-//     const common = prevDescriptors.filter((d) => newSet.has(d.id));
-//
-//     // Step 2: Create position mappings for common elements
-//     /** @type {Map<string, number>} */
-//     const newPositions = new Map();
-//     newDescriptors.forEach((desc, index) => {
-//         if (oldSet.has(desc.id)) {
-//             newPositions.set(desc.id, index);
-//         }
-//     });
-//
-//     // Step 3: Find optimal rearrangement for common elements
-//     const targetPositions = common.map((d) => newPositions.get(d.id));
-//     const lisIndices = findLISIndices(targetPositions);
-//     const stableElements = new Set(lisIndices.map(i => common[i].id));
-//
-//     // Step 4: Generate all operations
-//     /** @type {vanilla.UpdateOperation[]} */
-//     const operations = [];
-//
-//     // Removals (do these first)
-//     toRemove.forEach((d) => {
-//         operations.push({
-//             type: 'remove',
-//             descriptorId: d.id,
-//             fromIndex: prevDescriptors.findIndex((pd) => pd.id === d.id)
-//         });
-//     });
-//
-//     // Moves (for common elements not in LIS)
-//     common.forEach((d) => {
-//         if (!stableElements.has(d.id)) {
-//             const targetPos = newPositions.get(d.id)
-//             operations.push({
-//                 type: 'move',
-//                 descriptorId: d.id,
-//                 fromIndex: prevDescriptors.findIndex((pd) => pd.id === d.id),
-//                 insertBefore: findInsertionReference(d, newDescriptors, oldSet, targetPos)
-//             });
-//         }
-//     });
-//
-//     // Insertions (do these last)
-//     toAdd.forEach((d) => {
-//         const targetPos = newDescriptors.findIndex((nd) => nd.id === d.id);
-//         operations.push({
-//             type: 'insert',
-//             descriptorId: d.id,
-//             toIndex: newDescriptors.findIndex((nd) => nd.id === d.id),
-//             insertBefore: findInsertionReference(d, newDescriptors, oldSet, targetPos)
-//         });
-//     });
-//
-//     return {
-//         operations,
-//         stats: {
-//             removals: toRemove.length,
-//             moves: common.length - stableElements.size,
-//             insertions: toAdd.length,
-//             stable: stableElements.size,
-//             total: operations.length
-//         }
-//     };
-// }
+/** @param {vanilla.ComponentDescriptor} parent
+    * @param {Array<{ key: string|number, descriptor: vanilla.ComponentDescriptor}>} oldOrder
+    * @param {Array<{ key: string|number, descriptor: vanilla.ComponentDescriptor}>} newOrder */
+function updateChildrenOrder(parent, oldOrder, newOrder) {
+    const newKeys = new Set(newOrder.map(({ key }) => key))
+    const oldIndexMap = new Map(oldOrder.map(({ key }, i) => [key, i]));
 
-/** @param {vanilla.ComponentDescriptor} descriptor
-    * @param {vanilla.ComponentDescriptor[]} newDescriptors
-    * @param {vanilla.ComponentDescriptor[]} addedDescriptors */
-// function findFinalPosition(descriptor, newDescriptors, addedDescriptors) {
-//     // Find position in final order, accounting for insertions
-//     let position = newDescriptors.findIndex((d) => d.id === descriptor.id);
-//     let adjustment = 0;
-//
-//     // Count how many new elements come before this one
-//     for (let i = 0; i < position; i++) {
-//         const newD = newDescriptors[i]
-//         if (addedDescriptors.some((ad) => ad.id === newD.id)) {
-//             adjustment++;
-//         }
-//     }
-//
-//     return position - adjustment;
-// }
+    // Map new keys to old index (or -1 if new element)
+    const newIndexToOldIndex = newOrder.map(
+        ({ key }) => (oldIndexMap.has(key) ? oldIndexMap.get(key) : -1)
+    );
 
-/** @param {vanilla.ComponentDescriptor} descriptor
-    * @param {vanilla.ComponentDescriptor[]} newDescriptors
-    * @param {Set<string>} oldDescriptors
-    * @param {number} targetPos
-    * @returns {vanilla.ComponentDescriptor}*/
-// function findInsertionReference(descriptor, newDescriptors, oldDescriptors, targetPos) {
-//     // const insertIndex = newDescriptors.findIndex((nd) => nd.id === descriptor.id);
-//
-//     // Find the nearest existing element that comes before this insertion
-//     for (let i = targetPos + 1; i < newDescriptors.length; i++) {
-//         if (oldDescriptors.has(newDescriptors[i].id)) {
-//             return newDescriptors[i]
-//             // return {
-//             //     type: 'after',
-//             //     descriptorId: newDescriptors[i].id
-//             // };
-//         }
-//     }
-//     return null
-//
-//     // Find the nearest existing element that comes after this insertion
-//     // for (let i = insertIndex + 1; i < newDescriptors.length; i++) {
-//     //     if (oldDescriptors.has(newDescriptors[i].id)) {
-//     //         return {
-//     //             type: 'before',
-//     //             descriptorId: newDescriptors[i].id
-//     //         };
-//     //     }
-//     // }
-//
-//     // If no reference found, insert at beginning
-//     // return { type: 'beginning' };
-// }
+    // Find LIS of the mapped old indices (ignoring -1)
+    const filtered = newIndexToOldIndex
+        .map((val, i) => ({ val, i }))
+        .filter((x) => x.val !== -1);
 
-/** @param {Array<number>} arr
-    * @returns {Array<number>}*/
-// function findLISIndices(arr) {
-//     const n = arr.length;
-//     if (n === 0) return [];
-//
-//     const tails = [];
-//     const parent = new Array(n).fill(-1);
-//
-//     for (let i = 0; i < n; i++) {
-//         let left = 0;
-//         let right = tails.length;
-//
-//         while (left < right) {
-//             const mid = Math.floor((left + right) / 2);
-//             if (arr[tails[mid]] < arr[i]) {
-//                 left = mid + 1;
-//             } else {
-//                 right = mid;
-//             }
-//         }
-//
-//         if (left === tails.length) {
-//             tails.push(i);
-//         } else {
-//             tails[left] = i;
-//         }
-//
-//         if (left > 0) {
-//             parent[i] = tails[left - 1];
-//         }
-//     }
-//
-//     const result = [];
-//     let current = tails[tails.length - 1];
-//
-//     while (current !== -1) {
-//         result.unshift(current);
-//         current = parent[current];
-//     }
-//
-//     return result;
-// }
+    const lis = computeLIS(filtered.map((x) => x.val));
+    const keepSet = new Set(lis);
+
+    // Now patch DOM: walk backwards from newKeys (to insert in correct order)
+    let lastDescriptor = null; // marks insertion point
+    for (let i = newOrder.length - 1; i >= 0; i--) {
+        const { key, descriptor } = newOrder[i];
+        const oldIndex = oldIndexMap.get(key);
+
+        if (oldIndex === undefined || !keepSet.has(oldIndex)) {
+            // sometimes node exist, but not inserted in to node yet
+            // ...ugh, I cannot tell why, but continuing here resolves the problem
+            if (lastDescriptor && !parent.node.contains(lastDescriptor.node)) continue
+
+            parent.node.insertBefore(descriptor.node, lastDescriptor ? lastDescriptor.node : undefined);
+            if (descriptor.type === 'dynamic') {
+                if (!descriptor.markerNode) descriptor.markerNode = new Comment(descriptor.id)
+                parent.node.insertBefore(descriptor.markerNode, lastDescriptor ? lastDescriptor.node : undefined)
+            }
+        }
+
+        lastDescriptor = descriptor;
+    }
+
+    // Remove old nodes not in newKeys
+    oldOrder.forEach(({ key, descriptor }) => {
+        if (!newKeys.has(key)) {
+            unbindAndDelete(descriptor, { deleteComponentBinding: true, deleteMarker: true })
+        }
+    });
+}
+
+/**
+    * Longest Increasing Sequence algorithm. Binary implementation. O (log n)
+    * Basically, tells which nodes could stay at the same position */
+/** @param {Array<number>} sequence  */
+function computeLIS(sequence) {
+    if (!sequence || sequence.length === 0) return []
+    const piles = [];
+    const predecessors = Array(sequence.length).fill(-1);
+    const pileTops = [];
+
+    for (let i = 0; i < sequence.length; i++) {
+        const num = sequence[i];
+        let left = 0, right = piles.length;
+        while (left < right) {
+            const mid = Math.floor((left + right) / 2);
+            if (sequence[piles[mid]] < num) left = mid + 1;
+            else right = mid;
+        }
+        if (left >= piles.length) {
+            piles.push(i);
+        } else {
+            piles[left] = i;
+        }
+        if (left > 0) predecessors[i] = piles[left - 1];
+        pileTops[left] = i;
+    }
+
+    const lis = [];
+    let k = piles[piles.length - 1];
+    while (k !== -1) {
+        lis.push(sequence[k]);
+        k = predecessors[k];
+    }
+    return lis.reverse();
+}
 
 // WARN: take another look on this
 if (!document) throw new Error('No document')

@@ -30,6 +30,19 @@ document.addEventListener('e:init', () => {
 
         // Large list for performance testing
         performanceItems: Array.from({ length: 100 }, (_, i) => ({ id: i, value: `Item ${i}` })),
+        // To speed up test, we need some marker which will say that state has been updated
+        performanceItemsToggle: false,
+
+        repeatedItems: (() => {
+            const arr = []
+            let i = 1;
+            while (arr.length < 100) {
+                for (let k = 0; k < i; k++) arr.push(i)
+                i++
+            }
+            return arr
+        })(),
+        repeatedItemsToggle: false,
 
         // Conditional children
         showConditionalA: true,
@@ -46,6 +59,18 @@ document.addEventListener('e:init', () => {
             { id: 3, type: 'text', content: 'Third' }
         ]
     });
+
+    state.onUpdate('performanceItems', (n) => {
+        window.__DYNAMIC_CHILDREN.performanceItems = n.slice(0).map((o) => ({ ...o }))
+    })
+    state.onUpdate('repeatedItems', (n) => {
+        window.__DYNAMIC_CHILDREN.repeatedItems = n.slice(0)
+    })
+
+    window.__DYNAMIC_CHILDREN = {
+        performanceItems: state.performanceItems.slice(0).map((o) => ({ ...o })),
+        repeatedItems: state.repeatedItems.slice(0)
+    }
 
     // Helper functions for list operations
     const moveItem = (list, fromIndex, toIndex) => {
@@ -140,6 +165,17 @@ document.addEventListener('e:init', () => {
                     class: 'item performance-item',
                     key: item.id
                 }, `${item.id}: ${item.value}`)
+            )
+        );
+    };
+
+    const RepeatedListComponent = () => {
+        return e('div', { id: 'repeated-list-container' }, () =>
+            state.repeatedItems.map(item =>
+                e('div', {
+                    class: 'item',
+                    key: item
+                }, String(item))
             )
         );
     };
@@ -472,12 +508,14 @@ document.addEventListener('e:init', () => {
                     id: 'shuffle-performance-btn',
                     onclick: () => {
                         shuffleArray(state.performanceItems);
+                        state.performanceItemsToggle = !state.performanceItemsToggle
                     }
                 }, 'Shuffle All'),
                 e('button', {
                     id: 'sort-performance-btn',
                     onclick: () => {
                         state.performanceItems.sort((a, b) => a.id - b.id);
+                        state.performanceItemsToggle = !state.performanceItemsToggle
                     }
                 }, 'Sort by ID'),
                 e('button', {
@@ -506,7 +544,70 @@ document.addEventListener('e:init', () => {
                     }
                 }, 'Remove 10 Items')
             ]),
-            PerformanceListComponent()
+            e('div', [
+                'Stringified items:',
+                e('div', { id: 'performance-list-stringified' },
+                    () => `${state.performanceItems.map(item => `${item.id}: ${item.value}`).join(', ')}`)
+            ]),
+            e('div', [
+                e('div', { id: 'performance-list-min-id' }, () => state.performanceItems.reduce((acc, it) => Math.min(acc, it.id), Infinity).toString()),
+                e('div', { id: 'performance-list-max-id' }, () => state.performanceItems.reduce((acc, it) => Math.max(acc, it.id), -Infinity).toString()),
+            ]),
+            () => state.performanceItemsToggle && e('div', { id: 'performance-items-toggle' }, 'Visible'),
+            PerformanceListComponent(),
+        ]),
+
+        e('div', { class: 'test-section' }, [
+            e('h2', 'Repeated List'),
+            e('div', { class: 'controls' }, [
+                e('button', {
+                    id: 'shuffle-repeated-btn',
+                    onclick: () => {
+                        shuffleArray(state.repeatedItems);
+                        state.repeatedItemsToggle = !state.repeatedItemsToggle
+                    }
+                }, 'Shuffle All'),
+                e('button', {
+                    id: 'sort-repeated-btn',
+                    onclick: () => {
+                        state.repeatedItems.sort((a, b) => a - b);
+                        state.repeatedItemsToggle = !state.repeatedItemsToggle
+                    }
+                }, 'Sort by ID'),
+                e('button', {
+                    id: 'reverse-repeated-btn',
+                    onclick: () => {
+                        state.repeatedItems.reverse();
+                    }
+                }, 'Reverse'),
+                e('button', {
+                    id: 'add-repeated-items-btn',
+                    onclick: () => {
+                        const maxId = state.repeatedItems.reduce((m, c) => Math.max(m, c), 0)
+                        const newItems = Array.from({ length: maxId + 1 }, () => maxId + 1);
+                        state.repeatedItems.push(...newItems)
+                    }
+                }, 'Add 10 Items'),
+                e('button', {
+                    id: 'remove-repeated-items-btn',
+                    onclick: () => {
+                        if (state.repeatedItems.length >= 10) {
+                            state.repeatedItems.splice(Math.max(state.repeatedItems.length - 11, 0), 10)
+                        }
+                    }
+                }, 'Remove 10 Items')
+            ]),
+            e('div', [
+                'Stringified items:',
+                e('div', { id: 'repeated-list-stringified' },
+                    () => state.repeatedItems.join(', '))
+            ]),
+            e('div', [
+                e('div', { id: 'repeated-list-min-id' }, () => state.repeatedItems.reduce((acc, it) => Math.min(acc, it), Infinity).toString()),
+                e('div', { id: 'repeated-list-max-id' }, () => state.repeatedItems.reduce((acc, it) => Math.max(acc, it), -Infinity).toString()),
+            ]),
+            () => state.repeatedItemsToggle && e('div', { id: 'repeated-items-toggle' }, 'Visible'),
+            RepeatedListComponent()
         ]),
 
         e('div', { class: 'test-section' }, [
