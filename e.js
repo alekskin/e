@@ -5,17 +5,16 @@
 // TODO: remove assertions in prod release
 
 // TODO: wrap everything to avoid global pollution
-window.__APP_STATE = {
-    updates: {
-        // TODO: use WeakMap tied to DOM nodes, so unmounting will handle unbinding automatically
-        component: new Map(),
-        type: new Map(),
-        attributes: new Map(),
-        attribute: new Map(),
-        children: new Map(),
 
-        computed_value: new Map(),
-    },
+/** @type {Record<UpdateType, UpdatesMap>} */
+const UPDATES_STATE = {
+    component: new Map(),
+    type: new Map(),
+    attributes: new Map(),
+    attribute: new Map(),
+    children: new Map(),
+
+    computed_value: new Map(),
 }
 
 const EVENTS_STATE = {
@@ -182,7 +181,7 @@ function emit(type, symbol, key) {
 
         bindingsTypes.forEach((bType) => {
             /** @type {Record<string, vanilla.Binding[]> | void} */
-            const objBindings = window.__APP_STATE.updates[bType].get(symbol)
+            const objBindings = UPDATES_STATE[bType].get(symbol)
             if (objBindings) {
                 console.log('obj bindings', objBindings)
                 /** @type {vanilla.Binding[] | void} */
@@ -198,8 +197,6 @@ function emit(type, symbol, key) {
         console.groupEnd()
     }
 }
-
-const computedProperty = Symbol('computed')
 
 /** @template T extends (Object | Array)
     * @param {T} obj
@@ -298,10 +295,10 @@ function c(fn) {
 
     const container = createState({ value })
     buffer.forEach(({ key, symbol }) => {
-        if (!window.__APP_STATE.updates.computed_value.has(symbol)) {
-            window.__APP_STATE.updates.computed_value.set(symbol, {})
+        if (!UPDATES_STATE.computed_value.has(symbol)) {
+            UPDATES_STATE.computed_value.set(symbol, {})
         }
-        const state = window.__APP_STATE.updates.computed_value.get(symbol)
+        const state = UPDATES_STATE.computed_value.get(symbol)
         if (!(key in state)) {
             state[key] = []
         }
@@ -449,12 +446,7 @@ const componentUpdateFunction = withErrorBoundary((descriptor) => {
         return
     }
 
-    let cur = descriptor.parent
-    while (cur.id !== ROOT_DESCRIPTOR_ID) {
-        // return early if parent element has thrown
-        if (cur.rendered && cur.rendered.errorBoundaryRendered) return
-        cur = cur.parent
-    }
+    if (hasParentCaughtError(descriptor)) return
 
     /** @type {vanilla.DefinedComponent | vanilla.Falsy} */
     const rendered = typeof descriptor.component === 'function'
@@ -582,7 +574,7 @@ function unbindAndDelete(descriptor, options) {
     descriptor.bindings.forEach((binding) => {
         if (!options.deleteComponentBinding && binding.type === 'component') return
 
-        const stateUpdatesMap = window.__APP_STATE.updates[binding.type].get(binding.symbol)
+        const stateUpdatesMap = UPDATES_STATE[binding.type].get(binding.symbol)
         if (!stateUpdatesMap) return
 
         const propertyBindings = stateUpdatesMap[binding.key]
@@ -933,7 +925,7 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
 
     for (const { key, symbol } of buffer) {
         // TODO: optimize deduplication
-        const symbolBindings = window.__APP_STATE.updates[type].get(symbol)
+        const symbolBindings = UPDATES_STATE[type].get(symbol)
         if (symbolBindings) {
             const propertyBindings = symbolBindings[key]
             if (propertyBindings) {
@@ -1049,10 +1041,10 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
         assert(!!binding, 'Binding was not set')
         descriptor.bindings.push(binding)
 
-        if (!window.__APP_STATE.updates[type].has(symbol)) {
-            window.__APP_STATE.updates[type].set(symbol, {})
+        if (!UPDATES_STATE[type].has(symbol)) {
+            UPDATES_STATE[type].set(symbol, {})
         }
-        const state = window.__APP_STATE.updates[type].get(symbol)
+        const state = UPDATES_STATE[type].get(symbol)
         if (!(key in state)) {
             state[key] = []
         }
@@ -1512,13 +1504,7 @@ function recoverComponent(descriptor) {
 
     // check the parent
     // if it has thrown previously, trying to recover will lead to errors
-    let cur = descriptor.parent
-    while (cur.id !== ROOT_DESCRIPTOR_ID) {
-        // return early if parent element has thrown
-        if (cur.rendered && cur.rendered.errorBoundaryRendered) return
-        cur = cur.parent
-    }
-
+    if (hasParentCaughtError(descriptor)) return
 
     if (document.body.contains(descriptor.node)) {
         console.log('Removing error boundary component')
@@ -1530,6 +1516,17 @@ function recoverComponent(descriptor) {
     renderUnbinded(descriptor)
 
     console.groupEnd()
+}
+
+/** @param {vanilla.ComponentDescriptor} descriptor
+    * @returns {boolean} */
+function hasParentCaughtError(descriptor) {
+    let cur = descriptor.parent
+    while (cur.id !== ROOT_DESCRIPTOR_ID) {
+        if (cur.rendered && cur.rendered.errorBoundaryRendered) return true
+        cur = cur.parent
+    }
+    return false
 }
 
 /** 
