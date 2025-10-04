@@ -6,7 +6,6 @@
 
 // TODO: wrap everything to avoid global pollution
 window.__APP_STATE = {
-    lastSymbols: [],
     updates: {
         // TODO: use WeakMap tied to DOM nodes, so unmounting will handle unbinding automatically
         component: new Map(),
@@ -19,9 +18,24 @@ window.__APP_STATE = {
     },
 }
 
+const EVENTS_STATE = {
+    buffer: undefined,
+    isCapturing: false
+}
 const ROOT_DESCRIPTOR_ID = 'e:root'
 const ERR_BOUNDARY_KEY = '__e_error_boundary'
 const E_COMPONENT_KEY = '__is_e_component'
+
+const startCapture = () => {
+    const buffer = []
+    EVENTS_STATE.buffer = buffer
+    EVENTS_STATE.isCapturing = true
+    return buffer
+}
+const stopCapture = () => {
+    delete EVENTS_STATE.buffer
+    EVENTS_STATE.isCapturing = false
+}
 
 // consoles causing huge performance deterioration
 // uncomment for memory-performance tests
@@ -157,9 +171,7 @@ function emit(type, symbol, key) {
     // TODO: add debounce
 
     if (type === 'get') {
-        // FIXME: this one currently is just a buffer. Needs a proper cleanup, or another solution
-        // 'cause after initial setup it keeps getting bigger while state is updated
-        window.__APP_STATE.lastSymbols.push({ key, symbol })
+        if (EVENTS_STATE.isCapturing) EVENTS_STATE.buffer.push({ key, symbol })
         console.groupEnd()
         return
     }
@@ -280,10 +292,12 @@ function createState(obj, parentSymbol, parentKey, parentCallbacks) {
     * @param {() => T} fn
     * @returns {vanilla.Computed<T>} */
 function c(fn) {
-    window.__APP_STATE.lastSymbols.length = 0
+    const buffer = startCapture()
     const value = fn()
+    stopCapture()
+
     const container = createState({ value })
-    window.__APP_STATE.lastSymbols.forEach(({ key, symbol }) => {
+    buffer.forEach(({ key, symbol }) => {
         if (!window.__APP_STATE.updates.computed_value.has(symbol)) {
             window.__APP_STATE.updates.computed_value.set(symbol, {})
         }
@@ -896,7 +910,7 @@ function renderAndBindConditional(descriptor, r) {
 function evalAndBindUpdate(descriptor, update, type, arg0) {
     console.log('[EVAL]', descriptor, type)
     if (!descriptor) console.warn('absent descriptor', update, type, arg0)
-    window.__APP_STATE.lastSymbols.length = 0
+    const buffer = startCapture()
 
     /** @type {Error|undefined} */
     let err;
@@ -912,11 +926,12 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
         err = e
     }
 
+    stopCapture()
 
     /// FIXME: This approach creates a lot of unnecessary bindings, when 'children' is statically rendered
     // which means on every 'EVAL' call, every child property call is also bond to 'children' update
 
-    for (const { key, symbol } of window.__APP_STATE.lastSymbols) {
+    for (const { key, symbol } of buffer) {
         // TODO: optimize deduplication
         const symbolBindings = window.__APP_STATE.updates[type].get(symbol)
         if (symbolBindings) {
@@ -942,7 +957,6 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
                         for (const binding of propertyBindings) {
                             if (binding.id === d.id) {
                                 console.log('[EARLY EXIT]')
-                                // window.__APP_STATE.lastSymbols.length = 0
                                 if (err) throw err
                                 return result
                             }
@@ -1044,7 +1058,6 @@ function evalAndBindUpdate(descriptor, update, type, arg0) {
         }
         state[key].push(binding)
     }
-    window.__APP_STATE.lastSymbols.length = 0
 
     if (err) throw err
 

@@ -6,7 +6,6 @@ declare global {
     type UpdateType = vanilla.Binding['type']
 
     interface AppState {
-        lastSymbols: { key: string, symbol: Symbol }[]
         updates: Record<UpdateType, UpdatesMap>
     }
 
