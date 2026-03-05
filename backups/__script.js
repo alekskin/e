@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-    const State = createState({
+    const State = s({
         value: 1,
         nested: {
             value: 1
@@ -9,13 +9,13 @@ document.addEventListener('DOMContentLoaded', () => {
     })
 
 
-    const RequestState = createState({
+    const RequestState = s({
         data: undefined,
         loading: false,
         error: undefined
     })
 
-    const FormState = createState({
+    const FormState = s({
         name: '',
         isAgree: false
     })
@@ -78,7 +78,7 @@ document.addEventListener('DOMContentLoaded', () => {
         )
     }
 
-    const ToDoState = createState({
+    const ToDoState = s({
         tasks: [],
         newTask: '',
     })

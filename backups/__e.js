@@ -32,7 +32,7 @@ class ArrayLike extends Array {
     }
 
     push() {
-        const result = this.arr.push.apply(this, [...arguments].map(createState))
+        const result = this.arr.push.apply(this, [...arguments].map(s))
         this.notify()
         return result;
     }
@@ -56,7 +56,7 @@ class ArrayLike extends Array {
     }
 }
 
-function createState(obj) {
+function s(obj) {
     /** @type {ProxyHandler<typeof state>} */
     const handler = {
         set(target, p, newValue, receiver) {
@@ -88,12 +88,12 @@ function createState(obj) {
             // state[v] = obj[v]
             state[v] = ArrayLike.fromArray(obj[v].map((item) => {
                 if (typeof obj[v] === 'object') {
-                    return createState(item)
+                    return s(item)
                 }
                 return item
             }), triggerRerender)
         } else if (typeof obj[v] === 'object') {
-            state[v] = createState(obj[v])
+            state[v] = s(obj[v])
         } else {
             state[v] = obj[v]
         }

@@ -1,5 +1,5 @@
 document.addEventListener('e:init', () => {
-    const state = createState({
+    const state = s({
         fuzzyTestRunning: false,
         fuzzyTestResults: [],
         fuzzyTestCount: 0,
