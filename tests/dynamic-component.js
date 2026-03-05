@@ -198,7 +198,7 @@ document.addEventListener('e:init', () => {
                 }, 'Hide Component')
             ]),
             e('div', { id: 'conditional-container' }, [
-                ConditionalComponent
+                ConditionalComponent,
             ])
         ]),
 

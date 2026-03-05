@@ -252,7 +252,7 @@ document.addEventListener('e:init', () => {
                     onclick: () => state.dataType = 'section'
                 }, 'Set Data Section')
             ]),
-            DataElement()
+            DataElement(),
         ]),
 
         e('div', { class: 'test-section' }, [
