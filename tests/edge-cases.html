@@ -1,42 +1,40 @@
 <!doctype html>
 <html>
+    <head>
+        <script src="../e.js" defer></script>
+        <style>
+            .test-section {
+                margin: 20px 0;
+                padding: 10px;
+                border: 1px solid #ccc;
+            }
 
-<head>
-    <script src="../e.js" defer></script>
-    <style>
-        .test-section {
-            margin: 20px 0;
-            padding: 10px;
-            border: 1px solid #ccc;
-        }
+            .controls {
+                margin: 10px 0;
+            }
 
-        .controls {
-            margin: 10px 0;
-        }
+            button {
+                margin: 5px;
+                padding: 5px 10px;
+            }
 
-        button {
-            margin: 5px;
-            padding: 5px 10px;
-        }
+            .error-boundary {
+                border: 2px solid red;
+                padding: 10px;
+                margin: 10px;
+            }
 
-        .error-boundary {
-            border: 2px solid red;
-            padding: 10px;
-            margin: 10px;
-        }
+            .warning {
+                background: #fff3cd;
+                border: 1px solid #ffeaa7;
+                padding: 10px;
+            }
+        </style>
+    </head>
 
-        .warning {
-            background: #fff3cd;
-            border: 1px solid #ffeaa7;
-            padding: 10px;
-        }
-    </style>
-</head>
-
-<body>
-    <h1>Edge Cases and Error Handling Tests</h1>
-    <div id="container"></div>
-    <script src="./edge-cases.js"></script>
-</body>
-
+    <body>
+        <h1>Edge Cases and Error Handling Tests</h1>
+        <div id="container"></div>
+        <script src="./edge-cases.js"></script>
+    </body>
 </html>

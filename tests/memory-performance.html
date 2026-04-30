@@ -1,47 +1,45 @@
 <!doctype html>
 <html>
+    <head>
+        <script src="../e.js" defer></script>
+        <style>
+            .test-section {
+                margin: 20px 0;
+                padding: 10px;
+                border: 1px solid #ccc;
+            }
 
-<head>
-    <script src="../e.js" defer></script>
-    <style>
-        .test-section {
-            margin: 20px 0;
-            padding: 10px;
-            border: 1px solid #ccc;
-        }
+            .controls {
+                margin: 10px 0;
+            }
 
-        .controls {
-            margin: 10px 0;
-        }
+            button {
+                margin: 5px;
+                padding: 5px 10px;
+            }
 
-        button {
-            margin: 5px;
-            padding: 5px 10px;
-        }
+            .stress-item {
+                padding: 2px;
+                margin: 1px;
+                border: 1px solid #ddd;
+            }
 
-        .stress-item {
-            padding: 2px;
-            margin: 1px;
-            border: 1px solid #ddd;
-        }
+            .performance-stats {
+                background: #f5f5f5;
+                padding: 10px;
+                margin: 10px 0;
+            }
 
-        .performance-stats {
-            background: #f5f5f5;
-            padding: 10px;
-            margin: 10px 0;
-        }
+            .container {
+                height: 300px;
+                overflow: auto;
+            }
+        </style>
+    </head>
 
-        .container {
-            height: 300px;
-            overflow: auto;
-        }
-    </style>
-</head>
-
-<body>
-    <h1>Memory Leak and Performance Tests</h1>
-    <div id="container"></div>
-    <script src="./memory-performance.js"></script>
-</body>
-
+    <body>
+        <h1>Memory Leak and Performance Tests</h1>
+        <div id="container"></div>
+        <script src="./memory-performance.js"></script>
+    </body>
 </html>

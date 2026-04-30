@@ -1,4 +1,4 @@
-import { beforeAll, afterAll } from 'bun:test'
+import { beforeAll, afterAll } from 'bun:test';
 import puppeteer, { Browser } from 'puppeteer';
 import { startServer } from './server';
 
@@ -12,7 +12,7 @@ beforeAll(async () => {
     global.__E2E_SERVER__ = await startServer();
     global.__E2E_BROWSER__ = await puppeteer.launch();
     console.log('Global setup: Server and browser started.');
-})
+});
 
 afterAll(async () => {
     console.log('Global teardown: Stopping server and Puppeteer browser...');
@@ -23,4 +23,4 @@ afterAll(async () => {
         await global.__E2E_SERVER__.stop();
     }
     console.log('Global teardown: Server and browser stopped.');
-})
+});

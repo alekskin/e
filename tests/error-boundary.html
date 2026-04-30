@@ -1,54 +1,52 @@
 <!doctype html>
 <html>
+    <head>
+        <script src="../e.js" defer></script>
+        <style>
+            .test-section {
+                margin: 20px 0;
+                padding: 10px;
+                border: 1px solid #ccc;
+            }
 
-<head>
-    <script src="../e.js" defer></script>
-    <style>
-        .test-section {
-            margin: 20px 0;
-            padding: 10px;
-            border: 1px solid #ccc;
-        }
+            .controls {
+                margin: 10px 0;
+            }
 
-        .controls {
-            margin: 10px 0;
-        }
+            button {
+                margin: 5px;
+                padding: 5px 10px;
+            }
 
-        button {
-            margin: 5px;
-            padding: 5px 10px;
-        }
+            .pl-8 {
+                padding-left: 32px;
+            }
 
-        .pl-8 {
-            padding-left: 32px;
-        }
+            .error-boundary {
+                background-color: #ffebee;
+                border: 1px solid #f44336;
+                padding: 10px;
+                color: #d32f2f;
+            }
 
-        .error-boundary {
-            background-color: #ffebee;
-            border: 1px solid #f44336;
-            padding: 10px;
-            color: #d32f2f;
-        }
+            .success-component {
+                background-color: #e8f5e8;
+                border: 1px solid #4caf50;
+                padding: 10px;
+                color: #2e7d32;
+            }
 
-        .success-component {
-            background-color: #e8f5e8;
-            border: 1px solid #4caf50;
-            padding: 10px;
-            color: #2e7d32;
-        }
+            .component {
+                margin: 5px 0;
+                padding: 5px;
+                border: 1px solid #999;
+            }
+        </style>
+    </head>
 
-        .component {
-            margin: 5px 0;
-            padding: 5px;
-            border: 1px solid #999;
-        }
-    </style>
-</head>
-
-<body>
-    <h1>Error Boundary Test</h1>
-    <div id="container"></div>
-    <script src="./error-boundary.js"></script>
-</body>
-
+    <body>
+        <h1>Error Boundary Test</h1>
+        <div id="container"></div>
+        <script src="./error-boundary.js"></script>
+    </body>
 </html>

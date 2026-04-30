@@ -1,7 +1,7 @@
 import { beforeAll, afterAll, describe, expect, test } from 'bun:test';
 import { Page } from 'puppeteer';
 
-let page: Page | undefined
+let page: Page | undefined;
 
 beforeAll(async () => {
     if (!global.__E2E_BROWSER__) {
@@ -29,7 +29,7 @@ describe('Dynamic Component Behavior Tests', () => {
 
             expect(await page.$('#conditional-component')).toBeTruthy();
 
-            const content = await page.$eval('#conditional-component', el => el.textContent);
+            const content = await page.$eval('#conditional-component', (el) => el.textContent);
             expect(content).toBe('I am a conditional component');
         });
 
@@ -69,9 +69,7 @@ describe('Dynamic Component Behavior Tests', () => {
             // Get initial order
             const getOrder = async () => {
                 const container = await page.$('#order-test-container');
-                const children = await container.$$eval('div', els =>
-                    els.map(el => el.id).filter(id => id)
-                );
+                const children = await container.$$eval('div', (els) => els.map((el) => el.id).filter((id) => id));
                 return children;
             };
 
@@ -93,9 +91,7 @@ describe('Dynamic Component Behavior Tests', () => {
         test('multiple conditional components maintain correct order', async () => {
             const getOrder = async () => {
                 const container = await page.$('#multi-conditional-container');
-                const children = await container.$$eval('div', els =>
-                    els.map(el => el.id).filter(id => id)
-                );
+                const children = await container.$$eval('div', (els) => els.map((el) => el.id).filter((id) => id));
                 return children;
             };
 
@@ -130,8 +126,8 @@ describe('Dynamic Component Behavior Tests', () => {
         test('nested conditional components preserve order', async () => {
             const getNestedOrder = async () => {
                 const container = await page.$('#nested-container');
-                const children = await container.$$eval('*', els =>
-                    els.map(el => el.id).filter(id => id && id.includes('nested'))
+                const children = await container.$$eval('*', (els) =>
+                    els.map((el) => el.id).filter((id) => id && id.includes('nested')),
                 );
                 return children;
             };
@@ -169,16 +165,16 @@ describe('Dynamic Component Behavior Tests', () => {
                 const sibling1 = await page.$('#sibling-1');
                 const sibling2 = await page.$('#sibling-2');
 
-                const attrs1 = await sibling1.evaluate(el => ({
+                const attrs1 = await sibling1.evaluate((el) => ({
                     className: el.className,
                     style: el.style.cssText,
-                    textContent: el.textContent
+                    textContent: el.textContent,
                 }));
 
-                const attrs2 = await sibling2.evaluate(el => ({
+                const attrs2 = await sibling2.evaluate((el) => ({
                     className: el.className,
                     style: el.style.cssText,
-                    textContent: el.textContent
+                    textContent: el.textContent,
                 }));
 
                 return { sibling1: attrs1, sibling2: attrs2 };
@@ -204,7 +200,7 @@ describe('Dynamic Component Behavior Tests', () => {
             await page.click('#clickable-sibling-1');
             await page.waitForSelector('#click-result-1');
 
-            expect(await page.$eval('#click-result-1', el => el.textContent)).toBe('Sibling 1 clicked');
+            expect(await page.$eval('#click-result-1', (el) => el.textContent)).toBe('Sibling 1 clicked');
 
             // Show conditional component
             await page.click('#show-between-clickable-btn');
@@ -214,7 +210,7 @@ describe('Dynamic Component Behavior Tests', () => {
             await page.click('#clickable-sibling-2');
             await page.waitForSelector('#click-result-2');
 
-            expect(await page.$eval('#click-result-2', el => el.textContent)).toBe('Sibling 2 clicked');
+            expect(await page.$eval('#click-result-2', (el) => el.textContent)).toBe('Sibling 2 clicked');
 
             // Hide component and test again
             await page.click('#hide-between-clickable-btn');
@@ -227,7 +223,7 @@ describe('Dynamic Component Behavior Tests', () => {
             await page.click('#clickable-sibling-1');
             await page.waitForSelector('#click-result-1');
 
-            expect(await page.$eval('#click-result-1', el => el.textContent)).toBe('Sibling 1 clicked');
+            expect(await page.$eval('#click-result-1', (el) => el.textContent)).toBe('Sibling 1 clicked');
         });
 
         test('sibling form inputs maintain state', async () => {
@@ -236,24 +232,24 @@ describe('Dynamic Component Behavior Tests', () => {
             await page.type('#input-after', 'After value');
 
             // Verify initial values
-            expect(await page.$eval('#input-before', el => el.value)).toBe('Before value');
-            expect(await page.$eval('#input-after', el => el.value)).toBe('After value');
+            expect(await page.$eval('#input-before', (el) => el.value)).toBe('Before value');
+            expect(await page.$eval('#input-after', (el) => el.value)).toBe('After value');
 
             // Show conditional component between inputs
             await page.click('#show-between-inputs-btn');
             await page.waitForSelector('#between-inputs');
 
             // Verify values preserved
-            expect(await page.$eval('#input-before', el => el.value)).toBe('Before value');
-            expect(await page.$eval('#input-after', el => el.value)).toBe('After value');
+            expect(await page.$eval('#input-before', (el) => el.value)).toBe('Before value');
+            expect(await page.$eval('#input-after', (el) => el.value)).toBe('After value');
 
             // Hide component
             await page.click('#hide-between-inputs-btn');
             await page.waitForSelector('#between-inputs', { hidden: true });
 
             // Verify values still preserved
-            expect(await page.$eval('#input-before', el => el.value)).toBe('Before value');
-            expect(await page.$eval('#input-after', el => el.value)).toBe('After value');
+            expect(await page.$eval('#input-before', (el) => el.value)).toBe('Before value');
+            expect(await page.$eval('#input-after', (el) => el.value)).toBe('After value');
         });
     });
 
@@ -263,7 +259,7 @@ describe('Dynamic Component Behavior Tests', () => {
             await page.click('#show-component-a-btn');
             await page.waitForSelector('#switchable-component');
 
-            expect(await page.$eval('#switchable-component', el => el.textContent)).toBe('Component A Content');
+            expect(await page.$eval('#switchable-component', (el) => el.textContent)).toBe('Component A Content');
 
             // Switch to component B
             await page.click('#show-component-b-btn');
@@ -273,7 +269,7 @@ describe('Dynamic Component Behavior Tests', () => {
                 return element && element.textContent === 'Component B Content';
             });
 
-            expect(await page.$eval('#switchable-component', el => el.textContent)).toBe('Component B Content');
+            expect(await page.$eval('#switchable-component', (el) => el.textContent)).toBe('Component B Content');
 
             // Switch back to component A
             await page.click('#show-component-a-btn');
@@ -282,7 +278,7 @@ describe('Dynamic Component Behavior Tests', () => {
                 return element && element.textContent === 'Component A Content';
             });
 
-            expect(await page.$eval('#switchable-component', el => el.textContent)).toBe('Component A Content');
+            expect(await page.$eval('#switchable-component', (el) => el.textContent)).toBe('Component A Content');
         });
 
         test('component switches from element to text node', async () => {
@@ -291,7 +287,7 @@ describe('Dynamic Component Behavior Tests', () => {
             await page.waitForSelector('#text-or-element');
 
             const element = await page.$('#text-or-element');
-            expect(await element.evaluate(el => el.tagName.toLowerCase())).toBe('div');
+            expect(await element.evaluate((el) => el.tagName.toLowerCase())).toBe('div');
 
             // Switch to text
             await page.click('#show-text-btn');
@@ -304,9 +300,9 @@ describe('Dynamic Component Behavior Tests', () => {
             });
 
             // Text nodes don't have selectors, check parent content
-            const parentContent = await page.$eval('#text-or-element-container', el => {
-                const textNodes = Array.from(el.childNodes).filter(node => node.nodeType === Node.TEXT_NODE);
-                return textNodes.map(node => node.textContent.trim()).filter(text => text);
+            const parentContent = await page.$eval('#text-or-element-container', (el) => {
+                const textNodes = Array.from(el.childNodes).filter((node) => node.nodeType === Node.TEXT_NODE);
+                return textNodes.map((node) => node.textContent.trim()).filter((text) => text);
             });
 
             expect(parentContent).toContain('Just text content');
@@ -323,8 +319,8 @@ describe('Dynamic Component Behavior Tests', () => {
 
             expect(await page.$('#text-or-element')).toBeTruthy();
 
-            expect(await page.$eval('#text-or-element', el => el.tagName.toLowerCase())).toBe('div');
-            expect(await page.$eval('#text-or-element', el => el.textContent)).toBe('Element content');
+            expect(await page.$eval('#text-or-element', (el) => el.tagName.toLowerCase())).toBe('div');
+            expect(await page.$eval('#text-or-element', (el) => el.textContent)).toBe('Element content');
         });
     });
 
@@ -332,9 +328,7 @@ describe('Dynamic Component Behavior Tests', () => {
         test('multiple conditions affecting same component position', async () => {
             const getComplexOrder = async () => {
                 const container = await page.$('#complex-conditions-container');
-                const children = await container.$$eval('div', els =>
-                    els.map(el => el.id).filter(id => id)
-                );
+                const children = await container.$$eval('div', (els) => els.map((el) => el.id).filter((id) => id));
                 return children;
             };
 
@@ -351,7 +345,12 @@ describe('Dynamic Component Behavior Tests', () => {
             await page.click('#enable-condition-2-btn');
             await page.waitForSelector('#complex-cond-2');
 
-            expect(await getComplexOrder()).toEqual(['complex-start', 'complex-cond-1', 'complex-cond-2', 'complex-end']);
+            expect(await getComplexOrder()).toEqual([
+                'complex-start',
+                'complex-cond-1',
+                'complex-cond-2',
+                'complex-end',
+            ]);
 
             // Disable condition 1
             await page.click('#disable-condition-1-btn');
@@ -363,7 +362,12 @@ describe('Dynamic Component Behavior Tests', () => {
             await page.click('#enable-condition-1-btn');
             await page.waitForSelector('#complex-cond-1');
 
-            expect(await getComplexOrder()).toEqual(['complex-start', 'complex-cond-1', 'complex-cond-2', 'complex-end']);
+            expect(await getComplexOrder()).toEqual([
+                'complex-start',
+                'complex-cond-1',
+                'complex-cond-2',
+                'complex-end',
+            ]);
         });
 
         test('conditional components with dynamic attributes', async () => {
@@ -371,13 +375,13 @@ describe('Dynamic Component Behavior Tests', () => {
             await page.click('#show-dynamic-attrs-btn');
             await page.waitForSelector('#dynamic-attrs-component');
 
-            expect(await page.$eval('#dynamic-attrs-component', el => el.className)).toBe('initial-class');
+            expect(await page.$eval('#dynamic-attrs-component', (el) => el.className)).toBe('initial-class');
 
             // Update attributes
             await page.click('#update-attrs-btn');
-            await page.waitForSelector('#dynamic-attrs-component.updated-class')
+            await page.waitForSelector('#dynamic-attrs-component.updated-class');
 
-            expect(await page.$eval('#dynamic-attrs-component', el => el.className)).toBe('updated-class');
+            expect(await page.$eval('#dynamic-attrs-component', (el) => el.className)).toBe('updated-class');
 
             // Hide and show again - should maintain updated attributes
             await page.click('#hide-dynamic-attrs-btn');
@@ -386,7 +390,7 @@ describe('Dynamic Component Behavior Tests', () => {
             await page.click('#show-dynamic-attrs-btn');
             await page.waitForSelector('#dynamic-attrs-component');
 
-            expect(await page.$eval('#dynamic-attrs-component', el => el.className)).toBe('updated-class');
+            expect(await page.$eval('#dynamic-attrs-component', (el) => el.className)).toBe('updated-class');
         });
 
         test('rapid show/hide operations', async () => {
@@ -404,34 +408,33 @@ describe('Dynamic Component Behavior Tests', () => {
             await page.waitForSelector('#rapid-component');
 
             expect(await page.$('#rapid-component')).toBeTruthy();
-            expect(await page.$eval('#rapid-component', el => el.textContent)).toBe('Rapid component');
+            expect(await page.$eval('#rapid-component', (el) => el.textContent)).toBe('Rapid component');
         });
     });
 
     describe('Nested conditions', () => {
         test('Binds several state conditions', async () => {
-            await page.waitForSelector('#nested-condition-1-off-btn')
-            await page.click('#nested-condition-1-off-btn')
-            await page.click('#nested-condition-2-off-btn')
+            await page.waitForSelector('#nested-condition-1-off-btn');
+            await page.click('#nested-condition-1-off-btn');
+            await page.click('#nested-condition-2-off-btn');
             await page.waitForSelector('div#nested-condition-1-component', { hidden: true });
             await page.waitForSelector('div#nested-condition-2-component', { hidden: true });
-            await page.waitForSelector('#nested-conditions-component', { hidden: true })
+            await page.waitForSelector('#nested-conditions-component', { hidden: true });
 
-            await delay(100)
+            await delay(100);
 
-            await page.click('#nested-condition-1-on-btn')
-            await page.waitForSelector('div#nested-condition-1-component')
+            await page.click('#nested-condition-1-on-btn');
+            await page.waitForSelector('div#nested-condition-1-component');
 
-            await page.click('#nested-condition-2-on-btn')
-            await page.waitForSelector('div#nested-condition-1-component')
+            await page.click('#nested-condition-2-on-btn');
+            await page.waitForSelector('div#nested-condition-1-component');
 
-            await page.waitForSelector('#nested-conditions-component')
-            expect(await page.$eval('#nested-conditions-component', (el) => el.textContent))
-                .toBe('Nested conditions component')
-        })
-    })
-
-
+            await page.waitForSelector('#nested-conditions-component');
+            expect(await page.$eval('#nested-conditions-component', (el) => el.textContent)).toBe(
+                'Nested conditions component',
+            );
+        });
+    });
 
     describe('Error Handling and Edge Cases', () => {
         test('component function returns null/undefined', async () => {
@@ -439,7 +442,7 @@ describe('Dynamic Component Behavior Tests', () => {
             await page.click('#show-null-component-btn');
 
             // Wait a bit and verify no component appears
-            await page.waitForSelector('#null-component', { hidden: true })
+            await page.waitForSelector('#null-component', { hidden: true });
             expect(await page.$('#null-component')).toBeNull();
 
             // Switch to valid component
@@ -452,8 +455,8 @@ describe('Dynamic Component Behavior Tests', () => {
         test('deeply nested conditional components', async () => {
             const getDeepOrder = async () => {
                 const container = await page.$('#deep-nesting-container');
-                const allElements = await container.$$eval('*', els =>
-                    els.map(el => el.id).filter(id => id && id.includes('deep'))
+                const allElements = await container.$$eval('*', (els) =>
+                    els.map((el) => el.id).filter((id) => id && id.includes('deep')),
                 );
                 return allElements;
             };
@@ -493,9 +496,8 @@ describe('Dynamic Component Behavior Tests', () => {
     });
 });
 
-
 function delay(time: number): Promise<void> {
-    return new Promise(function(resolve) {
-        setTimeout(resolve, time)
+    return new Promise(function (resolve) {
+        setTimeout(resolve, time);
     });
 }

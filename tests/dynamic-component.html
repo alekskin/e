@@ -1,45 +1,43 @@
 <!doctype html>
 <html>
+    <head>
+        <script src="../e.js" defer></script>
+        <style>
+            .test-section {
+                margin: 20px 0;
+                padding: 10px;
+                border: 1px solid #ccc;
+            }
 
-<head>
-    <script src="../e.js" defer></script>
-    <style>
-        .test-section {
-            margin: 20px 0;
-            padding: 10px;
-            border: 1px solid #ccc;
-        }
+            .controls {
+                margin: 10px 0;
+            }
 
-        .controls {
-            margin: 10px 0;
-        }
+            button {
+                margin: 5px;
+                padding: 5px 10px;
+            }
 
-        button {
-            margin: 5px;
-            padding: 5px 10px;
-        }
+            .component {
+                padding: 10px;
+                margin: 5px;
+                background: #f0f0f0;
+                border: 1px solid #999;
+            }
 
-        .component {
-            padding: 10px;
-            margin: 5px;
-            background: #f0f0f0;
-            border: 1px solid #999;
-        }
+            .initial-class {
+                background-color: #ffcccc;
+            }
 
-        .initial-class {
-            background-color: #ffcccc;
-        }
+            .updated-class {
+                background-color: #ccffcc;
+            }
+        </style>
+    </head>
 
-        .updated-class {
-            background-color: #ccffcc;
-        }
-    </style>
-</head>
-
-<body>
-    <h1>Dynamic Component Test</h1>
-    <div id="container"></div>
-    <script src="./dynamic-component.js"></script>
-</body>
-
+    <body>
+        <h1>Dynamic Component Test</h1>
+        <div id="container"></div>
+        <script src="./dynamic-component.js"></script>
+    </body>
 </html>

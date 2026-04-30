@@ -1,82 +1,80 @@
 <!doctype html>
 <html>
+    <head>
+        <script src="../e.js" defer></script>
+        <style>
+            .test-section {
+                margin: 20px 0;
+                padding: 10px;
+                border: 1px solid #ccc;
+            }
 
-<head>
-    <script src="../e.js" defer></script>
-    <style>
-        .test-section {
-            margin: 20px 0;
-            padding: 10px;
-            border: 1px solid #ccc;
-        }
+            .controls {
+                margin: 10px 0;
+            }
 
-        .controls {
-            margin: 10px 0;
-        }
+            button {
+                margin: 5px;
+                padding: 5px 10px;
+            }
 
-        button {
-            margin: 5px;
-            padding: 5px 10px;
-        }
+            .item {
+                padding: 5px;
+                margin: 2px 0;
+                background-color: #f0f0f0;
+                border: 1px solid #999;
+                border-radius: 3px;
+            }
 
-        .item {
-            padding: 5px;
-            margin: 2px 0;
-            background-color: #f0f0f0;
-            border: 1px solid #999;
-            border-radius: 3px;
-        }
+            .item-a {
+                background-color: #ffcccc;
+            }
 
-        .item-a {
-            background-color: #ffcccc;
-        }
+            .item-b {
+                background-color: #ccffcc;
+            }
 
-        .item-b {
-            background-color: #ccffcc;
-        }
+            .item-c {
+                background-color: #ccccff;
+            }
 
-        .item-c {
-            background-color: #ccccff;
-        }
+            .item-d {
+                background-color: #ffffcc;
+            }
 
-        .item-d {
-            background-color: #ffffcc;
-        }
+            .item-e {
+                background-color: #ffccff;
+            }
 
-        .item-e {
-            background-color: #ffccff;
-        }
+            .nested-container {
+                border: 2px solid #666;
+                padding: 10px;
+                margin: 5px 0;
+            }
 
-        .nested-container {
-            border: 2px solid #666;
-            padding: 10px;
-            margin: 5px 0;
-        }
+            .mixed-item {
+                display: inline-block;
+                margin: 2px;
+                padding: 3px 6px;
+                border: 1px solid #333;
+            }
 
-        .mixed-item {
-            display: inline-block;
-            margin: 2px;
-            padding: 3px 6px;
-            border: 1px solid #333;
-        }
+            .keyed-item {
+                background-color: #e0e0e0;
+                border-left: 4px solid #007acc;
+            }
 
-        .keyed-item {
-            background-color: #e0e0e0;
-            border-left: 4px solid #007acc;
-        }
+            .performance-item {
+                height: 20px;
+                line-height: 20px;
+                font-size: 12px;
+            }
+        </style>
+    </head>
 
-        .performance-item {
-            height: 20px;
-            line-height: 20px;
-            font-size: 12px;
-        }
-    </style>
-</head>
-
-<body>
-    <h1>Dynamic Children Update Test</h1>
-    <div id="container"></div>
-    <script src="./dynamic-children.js"></script>
-</body>
-
+    <body>
+        <h1>Dynamic Children Update Test</h1>
+        <div id="container"></div>
+        <script src="./dynamic-children.js"></script>
+    </body>
 </html>

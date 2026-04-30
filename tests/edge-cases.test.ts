@@ -1,7 +1,7 @@
 import { beforeAll, afterAll, describe, expect, test } from 'bun:test';
 import { Page } from 'puppeteer';
 
-let page: Page | undefined
+let page: Page | undefined;
 
 beforeAll(async () => {
     if (!global.__E2E_BROWSER__) {
@@ -26,14 +26,14 @@ describe('Edge Cases and Error Handling', () => {
             return errorBoundary && errorBoundary.textContent.includes('Intentional error');
         });
 
-        const errorText = await page.$eval('.error-boundary', el => el.textContent);
+        const errorText = await page.$eval('.error-boundary', (el) => el.textContent);
         expect(errorText).toContain('Intentional error in component');
 
         // Framework should still be functional
         await page.click('#trigger-component-error-btn'); // Turn off error
 
         await page.waitForSelector('#error-throwing-component');
-        const normalText = await page.$eval('#error-throwing-component', el => el.textContent);
+        const normalText = await page.$eval('#error-throwing-component', (el) => el.textContent);
         expect(normalText).toBe('No error thrown');
     });
 
@@ -70,7 +70,7 @@ describe('Edge Cases and Error Handling', () => {
         await page.click('#toggle-invalid-type-btn');
         await page.waitForSelector('#invalid-type-component');
 
-        const validText = await page.$eval('#invalid-type-component', el => el.textContent);
+        const validText = await page.$eval('#invalid-type-component', (el) => el.textContent);
         expect(validText).toBe('Valid type');
     });
 
@@ -78,16 +78,19 @@ describe('Edge Cases and Error Handling', () => {
         await page.click('#trigger-async-component-btn');
         await page.waitForSelector('#async-component');
 
-        const initialText = await page.$eval('#async-component', el => el.textContent);
+        const initialText = await page.$eval('#async-component', (el) => el.textContent);
         expect(initialText).toBe('Waiting for async update...');
 
         // Wait for async update
-        await page.waitForFunction(() => {
-            const component = document.querySelector('#async-component');
-            return component && component.textContent.includes('completed');
-        }, { timeout: 5000 });
+        await page.waitForFunction(
+            () => {
+                const component = document.querySelector('#async-component');
+                return component && component.textContent.includes('completed');
+            },
+            { timeout: 5000 },
+        );
 
-        const updatedText = await page.$eval('#async-component', el => el.textContent);
+        const updatedText = await page.$eval('#async-component', (el) => el.textContent);
         expect(updatedText).toBe('Async update completed');
     });
 
@@ -95,14 +98,17 @@ describe('Edge Cases and Error Handling', () => {
         await page.click('#trigger-external-dom-btn');
         await page.waitForSelector('#external-dom-component');
 
-        const initialText = await page.$eval('#external-dom-component', el => el.textContent);
+        const initialText = await page.$eval('#external-dom-component', (el) => el.textContent);
         expect(initialText).toBe('Original content');
 
         // Wait for external manipulation
-        await page.waitForFunction(() => {
-            const component = document.querySelector('#external-dom-component');
-            return component && component.textContent.includes('Externally modified');
-        }, { timeout: 1000 });
+        await page.waitForFunction(
+            () => {
+                const component = document.querySelector('#external-dom-component');
+                return component && component.textContent.includes('Externally modified');
+            },
+            { timeout: 1000 },
+        );
 
         // Framework should still be functional after external changes
         await page.click('#trigger-external-dom-btn'); // Toggle off and on

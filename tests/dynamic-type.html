@@ -1,53 +1,51 @@
 <!doctype html>
 <html>
+    <head>
+        <script src="../e.js" defer></script>
+        <style>
+            .test-section {
+                margin: 20px 0;
+                padding: 10px;
+                border: 1px solid #ccc;
+            }
 
-<head>
-    <script src="../e.js" defer></script>
-    <style>
-        .test-section {
-            margin: 20px 0;
-            padding: 10px;
-            border: 1px solid #ccc;
-        }
+            .controls {
+                margin: 10px 0;
+            }
 
-        .controls {
-            margin: 10px 0;
-        }
+            button {
+                margin: 5px;
+                padding: 5px 10px;
+            }
 
-        button {
-            margin: 5px;
-            padding: 5px 10px;
-        }
+            .test-class {
+                background-color: #e0e0e0;
+                padding: 5px;
+            }
 
-        .test-class {
-            background-color: #e0e0e0;
-            padding: 5px;
-        }
+            .div-class {
+                background-color: #ffcccc;
+            }
 
-        .div-class {
-            background-color: #ffcccc;
-        }
+            .span-class {
+                background-color: #ccffcc;
+            }
 
-        .span-class {
-            background-color: #ccffcc;
-        }
+            #inline-styled-element {
+                border: 2px solid blue;
+            }
 
-        #inline-styled-element {
-            border: 2px solid blue;
-        }
+            #list-container > * {
+                margin: 5px 0;
+                padding: 5px;
+                border: 1px solid #999;
+            }
+        </style>
+    </head>
 
-        #list-container>* {
-            margin: 5px 0;
-            padding: 5px;
-            border: 1px solid #999;
-        }
-    </style>
-</head>
-
-<body>
-    <h1>Dynamic Type Update Test</h1>
-    <div id="container"></div>
-    <script src="./dynamic-type.js"></script>
-</body>
-
+    <body>
+        <h1>Dynamic Type Update Test</h1>
+        <div id="container"></div>
+        <script src="./dynamic-type.js"></script>
+    </body>
 </html>

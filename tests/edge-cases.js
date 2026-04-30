@@ -30,19 +30,18 @@ document.addEventListener('e:init', () => {
         extremeValues: false,
 
         // Error log
-        errorLog: []
+        errorLog: [],
     });
 
     const refs = {
-        external: r()
-    }
-
+        external: r(),
+    };
 
     const ErrorBoundary = (children) => {
         return errb(children, (err) => {
             state.errorLog.push(`Error caught: ${err.message} at ${Date.now()}`);
-            return e('div', { class: 'error-boundary' }, `Error: ${err.message}`)
-        })
+            return e('div', { class: 'error-boundary' }, `Error: ${err.message}`);
+        });
     };
 
     // Components that can throw errors
@@ -62,15 +61,19 @@ document.addEventListener('e:init', () => {
     };
 
     const EventErrorComponent = () => {
-        return e('button', {
-            id: 'event-error-component',
-            onclick: () => {
-                if (state.errorInEvent) {
-                    throw new Error('Error in event handler');
-                }
-                state.errorLog.push('Event executed successfully');
-            }
-        }, 'Click me (might throw error)');
+        return e(
+            'button',
+            {
+                id: 'event-error-component',
+                onclick: () => {
+                    if (state.errorInEvent) {
+                        throw new Error('Error in event handler');
+                    }
+                    state.errorLog.push('Event executed successfully');
+                },
+            },
+            'Click me (might throw error)',
+        );
     };
 
     // Null/undefined components
@@ -94,12 +97,16 @@ document.addEventListener('e:init', () => {
 
     const InvalidAttributesComponent = () => {
         if (state.invalidAttributes) {
-            return e('div', {
-                id: 'invalid-attributes-component',
-                [Symbol('invalid')]: 'symbol key',
-                [{}]: 'object key',
-                onclick: 'not a function' // String instead of function
-            }, 'Invalid attributes');
+            return e(
+                'div',
+                {
+                    id: 'invalid-attributes-component',
+                    [Symbol('invalid')]: 'symbol key',
+                    [{}]: 'object key',
+                    onclick: 'not a function', // String instead of function
+                },
+                'Invalid attributes',
+            );
         }
         return e('div', { id: 'invalid-attributes-component' }, 'Valid attributes');
     };
@@ -112,7 +119,7 @@ document.addEventListener('e:init', () => {
                 {}, // Object as child
                 Symbol('invalid'), // Symbol as child
                 null,
-                undefined
+                undefined,
             ]);
         }
         return e('div', { id: 'invalid-children-component' }, 'Valid children');
@@ -128,7 +135,7 @@ document.addEventListener('e:init', () => {
         }, 1000);
 
         return e('div', { id: 'async-component' }, () =>
-            state.delayedUpdate ? 'Async update completed' : 'Waiting for async update...'
+            state.delayedUpdate ? 'Async update completed' : 'Waiting for async update...',
         );
     };
 
@@ -136,19 +143,22 @@ document.addEventListener('e:init', () => {
     const ExternalDOMComponent = () => {
         if (!state.externalDOMChanges) return null;
 
-        return e('div', {
-            id: 'external-dom-component',
-            ref: refs.external,
-        }, 'Original content')
-            .with(() => {
-                // Simulate external DOM manipulation
-                setTimeout(() => {
-                    if (refs.external) {
-                        refs.external.ref.innerHTML = '<span>Externally modified</span>';
-                        refs.external.ref.setAttribute('data-external', 'true');
-                    }
-                }, 50);
-            })
+        return e(
+            'div',
+            {
+                id: 'external-dom-component',
+                ref: refs.external,
+            },
+            'Original content',
+        ).with(() => {
+            // Simulate external DOM manipulation
+            setTimeout(() => {
+                if (refs.external) {
+                    refs.external.ref.innerHTML = '<span>Externally modified</span>';
+                    refs.external.ref.setAttribute('data-external', 'true');
+                }
+            }, 50);
+        });
     };
 
     // State corruption test
@@ -158,7 +168,9 @@ document.addEventListener('e:init', () => {
         // Try to corrupt the state object
         try {
             Object.defineProperty(state, '__corrupted', {
-                get() { throw new Error('Corrupted state access'); }
+                get() {
+                    throw new Error('Corrupted state access');
+                },
             });
         } catch (e) {
             state.errorLog.push(`State corruption attempt: ${e.message}`);
@@ -174,131 +186,184 @@ document.addEventListener('e:init', () => {
         const extremeString = 'x'.repeat(10000);
         const extremeNumber = Number.MAX_SAFE_INTEGER;
 
-        return e('div', {
-            id: 'extreme-values-component',
-            'data-extreme-string': extremeString.substring(0, 100) + '...',
-            'data-extreme-number': extremeNumber,
-            style: `z-index: ${extremeNumber}; font-size: 1px;`
-        }, `Extreme values: ${extremeString.substring(0, 50)}... (${extremeNumber})`);
+        return e(
+            'div',
+            {
+                id: 'extreme-values-component',
+                'data-extreme-string': extremeString.substring(0, 100) + '...',
+                'data-extreme-number': extremeNumber,
+                style: `z-index: ${extremeNumber}; font-size: 1px;`,
+            },
+            `Extreme values: ${extremeString.substring(0, 50)}... (${extremeNumber})`,
+        );
     };
 
     const App = e('div', [
         e('div', { class: 'warning' }, [
             e('h3', 'Warning'),
-            e('p', 'These tests intentionally trigger errors and edge cases. Check console for detailed error information.'),
+            e(
+                'p',
+                'These tests intentionally trigger errors and edge cases. Check console for detailed error information.',
+            ),
             e('div', { id: 'error-log' }, () => [
                 e('h4', 'Error Log:'),
-                ...state.errorLog.slice(-5).map((log, index) =>
-                    e('div', { key: `error-${index}` }, log)
-                ),
-                e('button', { onclick: () => state.errorLog.length = 0 }, 'Clear Log')
-            ])
+                ...state.errorLog.slice(-5).map((log, index) => e('div', { key: `error-${index}` }, log)),
+                e('button', { onclick: () => (state.errorLog.length = 0) }, 'Clear Log'),
+            ]),
         ]),
 
         e('div', { class: 'test-section' }, [
             e('h2', 'Error Throwing Tests'),
             e('div', { class: 'controls' }, [
-                e('button', {
-                    id: 'trigger-component-error-btn',
-                    onclick: () => state.throwError = !state.throwError
-                }, () => `Component Error: ${state.throwError ? 'ON' : 'OFF'}`),
-                e('button', {
-                    id: 'trigger-render-error-btn',
-                    onclick: () => state.errorInRender = !state.errorInRender
-                }, () => `Render Error: ${state.errorInRender ? 'ON' : 'OFF'}`),
-                e('button', {
-                    id: 'trigger-event-error-btn',
-                    onclick: () => state.errorInEvent = !state.errorInEvent
-                }, () => `Event Error: ${state.errorInEvent ? 'ON' : 'OFF'}`)
+                e(
+                    'button',
+                    {
+                        id: 'trigger-component-error-btn',
+                        onclick: () => (state.throwError = !state.throwError),
+                    },
+                    () => `Component Error: ${state.throwError ? 'ON' : 'OFF'}`,
+                ),
+                e(
+                    'button',
+                    {
+                        id: 'trigger-render-error-btn',
+                        onclick: () => (state.errorInRender = !state.errorInRender),
+                    },
+                    () => `Render Error: ${state.errorInRender ? 'ON' : 'OFF'}`,
+                ),
+                e(
+                    'button',
+                    {
+                        id: 'trigger-event-error-btn',
+                        onclick: () => (state.errorInEvent = !state.errorInEvent),
+                    },
+                    () => `Event Error: ${state.errorInEvent ? 'ON' : 'OFF'}`,
+                ),
             ]),
             ErrorBoundary(ErrorThrowingComponent),
             ErrorBoundary(RenderErrorComponent),
-            ErrorBoundary(EventErrorComponent)
+            ErrorBoundary(EventErrorComponent),
         ]),
 
         e('div', { class: 'test-section' }, [
             e('h2', 'Null/Undefined Tests'),
             e('div', { class: 'controls' }, [
-                e('button', {
-                    id: 'toggle-null-component-btn',
-                    onclick: () => state.nullComponent = !state.nullComponent
-                }, () => `Null Component: ${state.nullComponent ? 'ON' : 'OFF'}`),
-                e('button', {
-                    id: 'toggle-undefined-component-btn',
-                    onclick: () => state.undefinedComponent = !state.undefinedComponent
-                }, () => `Undefined Component: ${state.undefinedComponent ? 'ON' : 'OFF'}`)
+                e(
+                    'button',
+                    {
+                        id: 'toggle-null-component-btn',
+                        onclick: () => (state.nullComponent = !state.nullComponent),
+                    },
+                    () => `Null Component: ${state.nullComponent ? 'ON' : 'OFF'}`,
+                ),
+                e(
+                    'button',
+                    {
+                        id: 'toggle-undefined-component-btn',
+                        onclick: () => (state.undefinedComponent = !state.undefinedComponent),
+                    },
+                    () => `Undefined Component: ${state.undefinedComponent ? 'ON' : 'OFF'}`,
+                ),
             ]),
             NullComponent,
-            UndefinedComponent
+            UndefinedComponent,
         ]),
 
         e('div', { class: 'test-section' }, [
             e('h2', 'Invalid Data Tests'),
             e('div', { class: 'controls' }, [
-                e('button', {
-                    id: 'toggle-invalid-type-btn',
-                    onclick: () => state.invalidType = !state.invalidType
-                }, () => `Invalid Type: ${state.invalidType ? 'ON' : 'OFF'}`),
-                e('button', {
-                    id: 'toggle-invalid-attributes-btn',
-                    onclick: () => state.invalidAttributes = !state.invalidAttributes
-                }, () => `Invalid Attributes: ${state.invalidAttributes ? 'ON' : 'OFF'}`),
-                e('button', {
-                    id: 'toggle-invalid-children-btn',
-                    onclick: () => state.invalidChildren = !state.invalidChildren
-                }, () => `Invalid Children: ${state.invalidChildren ? 'ON' : 'OFF'}`)
+                e(
+                    'button',
+                    {
+                        id: 'toggle-invalid-type-btn',
+                        onclick: () => (state.invalidType = !state.invalidType),
+                    },
+                    () => `Invalid Type: ${state.invalidType ? 'ON' : 'OFF'}`,
+                ),
+                e(
+                    'button',
+                    {
+                        id: 'toggle-invalid-attributes-btn',
+                        onclick: () => (state.invalidAttributes = !state.invalidAttributes),
+                    },
+                    () => `Invalid Attributes: ${state.invalidAttributes ? 'ON' : 'OFF'}`,
+                ),
+                e(
+                    'button',
+                    {
+                        id: 'toggle-invalid-children-btn',
+                        onclick: () => (state.invalidChildren = !state.invalidChildren),
+                    },
+                    () => `Invalid Children: ${state.invalidChildren ? 'ON' : 'OFF'}`,
+                ),
             ]),
             ErrorBoundary(InvalidTypeComponent),
             ErrorBoundary(InvalidAttributesComponent),
-            ErrorBoundary(InvalidChildrenComponent)
+            ErrorBoundary(InvalidChildrenComponent),
         ]),
 
         e('div', { class: 'test-section' }, [
             e('h2', 'Timing Edge Cases'),
             e('div', { class: 'controls' }, [
-                e('button', {
-                    id: 'trigger-async-component-btn',
-                    onclick: () => {
-                        state.asyncComponent = !state.asyncComponent;
-                        state.delayedUpdate = false;
-                    }
-                }, () => `Async Component: ${state.asyncComponent ? 'ON' : 'OFF'}`)
+                e(
+                    'button',
+                    {
+                        id: 'trigger-async-component-btn',
+                        onclick: () => {
+                            state.asyncComponent = !state.asyncComponent;
+                            state.delayedUpdate = false;
+                        },
+                    },
+                    () => `Async Component: ${state.asyncComponent ? 'ON' : 'OFF'}`,
+                ),
             ]),
-            AsyncComponent
+            AsyncComponent,
         ]),
 
         e('div', { class: 'test-section' }, [
             e('h2', 'DOM Manipulation Edge Cases'),
             e('div', { class: 'controls' }, [
-                e('button', {
-                    id: 'trigger-external-dom-btn',
-                    onclick: () => state.externalDOMChanges = !state.externalDOMChanges
-                }, () => `External DOM: ${state.externalDOMChanges ? 'ON' : 'OFF'}`)
+                e(
+                    'button',
+                    {
+                        id: 'trigger-external-dom-btn',
+                        onclick: () => (state.externalDOMChanges = !state.externalDOMChanges),
+                    },
+                    () => `External DOM: ${state.externalDOMChanges ? 'ON' : 'OFF'}`,
+                ),
             ]),
-            ExternalDOMComponent
+            ExternalDOMComponent,
         ]),
 
         e('div', { class: 'test-section' }, [
             e('h2', 'State Corruption Tests'),
             e('div', { class: 'controls' }, [
-                e('button', {
-                    id: 'trigger-state-corruption-btn',
-                    onclick: () => state.corruptState = !state.corruptState
-                }, () => `State Corruption: ${state.corruptState ? 'ON' : 'OFF'}`)
+                e(
+                    'button',
+                    {
+                        id: 'trigger-state-corruption-btn',
+                        onclick: () => (state.corruptState = !state.corruptState),
+                    },
+                    () => `State Corruption: ${state.corruptState ? 'ON' : 'OFF'}`,
+                ),
             ]),
-            StateCorruptionComponent
+            StateCorruptionComponent,
         ]),
 
         e('div', { class: 'test-section' }, [
             e('h2', 'Extreme Values Tests'),
             e('div', { class: 'controls' }, [
-                e('button', {
-                    id: 'trigger-extreme-values-btn',
-                    onclick: () => state.extremeValues = !state.extremeValues
-                }, () => `Extreme Values: ${state.extremeValues ? 'ON' : 'OFF'}`)
+                e(
+                    'button',
+                    {
+                        id: 'trigger-extreme-values-btn',
+                        onclick: () => (state.extremeValues = !state.extremeValues),
+                    },
+                    () => `Extreme Values: ${state.extremeValues ? 'ON' : 'OFF'}`,
+                ),
             ]),
-            ExtremeValuesComponent
-        ])
+            ExtremeValuesComponent,
+        ]),
     ]);
 
     renderApp(App, document.getElementById('container'));

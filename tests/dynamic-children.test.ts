@@ -1,14 +1,14 @@
 import { beforeAll, afterAll, describe, expect, test, beforeEach } from 'bun:test';
 import { Page } from 'puppeteer';
 
-let page: Page | undefined
+let page: Page | undefined;
 
 declare global {
     interface Window {
         __DYNAMIC_CHILDREN: {
-            performanceItems: Array<{ id: number, value: string }>,
-            repeatedItems: Array<number>,
-        }
+            performanceItems: Array<{ id: number; value: string }>;
+            repeatedItems: Array<number>;
+        };
     }
 }
 
@@ -36,8 +36,8 @@ describe('Dynamic Children Update Tests', () => {
 
             // Get initial order
             const getOrder = async () => {
-                const items = await page.$$eval('#simple-list-container .item', els =>
-                    els.map(el => el.textContent)
+                const items = await page.$$eval('#simple-list-container .item', (els) =>
+                    els.map((el) => el.textContent),
                 );
                 return items;
             };
@@ -57,8 +57,8 @@ describe('Dynamic Children Update Tests', () => {
             await page.waitForSelector('#simple-item-4', { hidden: true });
 
             const getOrder = async () => {
-                const items = await page.$$eval('#simple-list-container .item', els =>
-                    els.map(el => el.textContent)
+                const items = await page.$$eval('#simple-list-container .item', (els) =>
+                    els.map((el) => el.textContent),
                 );
                 return items;
             };
@@ -77,8 +77,8 @@ describe('Dynamic Children Update Tests', () => {
             await page.waitForSelector('#simple-item-4', { hidden: true });
 
             const getOrder = async () => {
-                const items = await page.$$eval('#simple-list-container .item', els =>
-                    els.map(el => el.textContent)
+                const items = await page.$$eval('#simple-list-container .item', (els) =>
+                    els.map((el) => el.textContent),
                 );
                 return items;
             };
@@ -97,8 +97,8 @@ describe('Dynamic Children Update Tests', () => {
             await page.waitForSelector('#simple-item-4', { hidden: true });
 
             const getOrder = async () => {
-                const items = await page.$$eval('#simple-list-container .item', els =>
-                    els.map(el => el.textContent)
+                const items = await page.$$eval('#simple-list-container .item', (els) =>
+                    els.map((el) => el.textContent),
                 );
                 return items;
             };
@@ -117,8 +117,8 @@ describe('Dynamic Children Update Tests', () => {
             await page.waitForSelector('#simple-item-4', { hidden: true });
 
             const getOrder = async () => {
-                const items = await page.$$eval('#simple-list-container .item', els =>
-                    els.map(el => el.textContent)
+                const items = await page.$$eval('#simple-list-container .item', (els) =>
+                    els.map((el) => el.textContent),
                 );
                 return items;
             };
@@ -137,8 +137,8 @@ describe('Dynamic Children Update Tests', () => {
             await page.waitForSelector('#simple-item-2');
 
             const getOrder = async () => {
-                const items = await page.$$eval('#simple-list-container .item', els =>
-                    els.map(el => el.textContent)
+                const items = await page.$$eval('#simple-list-container .item', (els) =>
+                    els.map((el) => el.textContent),
                 );
                 return items;
             };
@@ -156,13 +156,13 @@ describe('Dynamic Children Update Tests', () => {
         test('maintains element identity when shuffling', async () => {
             // Get initial element references
             const getElementIds = async () => {
-                const items = await page.$$eval('#object-list-container .item', els =>
-                    els.map(el => ({ id: el.id, text: el.textContent }))
+                const items = await page.$$eval('#object-list-container .item', (els) =>
+                    els.map((el) => ({ id: el.id, text: el.textContent })),
                 );
                 return items;
             };
 
-            const initialItems = await getElementIds()
+            const initialItems = await getElementIds();
             expect(initialItems).toHaveLength(3);
 
             // Shuffle the list
@@ -179,7 +179,7 @@ describe('Dynamic Children Update Tests', () => {
 
             // Each original item should still exist (same ID and content)
             for (const initialItem of initialItems) {
-                const foundItem = shuffledItems.find(item => item.id === initialItem.id);
+                const foundItem = shuffledItems.find((item) => item.id === initialItem.id);
                 expect(foundItem).toBeTruthy();
                 expect(foundItem.text).toBe(initialItem.text);
             }
@@ -187,8 +187,9 @@ describe('Dynamic Children Update Tests', () => {
 
         test('sorts items by name', async () => {
             const getItemNames = async () => {
-                const items = await page.$$eval('#object-list-container .item', els =>
-                    els.map(el => el.textContent.split(' (')[0]) // Extract name part
+                const items = await page.$$eval(
+                    '#object-list-container .item',
+                    (els) => els.map((el) => el.textContent.split(' (')[0]), // Extract name part
                 );
                 return items;
             };
@@ -196,11 +197,13 @@ describe('Dynamic Children Update Tests', () => {
             await page.click('#sort-object-name-btn');
             await page.waitForFunction(() => {
                 const container = document.querySelector('#object-list-container');
-                const children = container?.children
-                return children
-                    && children[0].id === 'object-item-1'
-                    && children[1].id === 'object-item-2'
-                    && children[2].id === 'object-item-3'
+                const children = container?.children;
+                return (
+                    children &&
+                    children[0].id === 'object-item-1' &&
+                    children[1].id === 'object-item-2' &&
+                    children[2].id === 'object-item-3'
+                );
             });
 
             const sortedNames = await getItemNames();
@@ -217,8 +220,9 @@ describe('Dynamic Children Update Tests', () => {
             });
 
             const getItemIds = async () => {
-                const items = await page.$$eval('#object-list-container .item', els =>
-                    els.map(el => parseInt(el.id.split('-')[2])) // Extract ID from element ID
+                const items = await page.$$eval(
+                    '#object-list-container .item',
+                    (els) => els.map((el) => parseInt(el.id.split('-')[2])), // Extract ID from element ID
                 );
                 return items;
             };
@@ -226,11 +230,13 @@ describe('Dynamic Children Update Tests', () => {
             await page.click('#sort-object-id-btn');
             await page.waitForFunction(() => {
                 const container = document.querySelector('#object-list-container');
-                const children = container?.children
-                return children
-                    && children[0].id === 'object-item-1'
-                    && children[1].id === 'object-item-2'
-                    && children[2].id === 'object-item-3'
+                const children = container?.children;
+                return (
+                    children &&
+                    children[0].id === 'object-item-1' &&
+                    children[1].id === 'object-item-2' &&
+                    children[2].id === 'object-item-3'
+                );
             });
 
             const sortedIds = await getItemIds();
@@ -241,8 +247,8 @@ describe('Dynamic Children Update Tests', () => {
         test('reverses item order', async () => {
             // Get initial order
             const getOrder = async () => {
-                const items = await page.$$eval('#object-list-container .item', els =>
-                    els.map(el => el.textContent)
+                const items = await page.$$eval('#object-list-container .item', (els) =>
+                    els.map((el) => el.textContent),
                 );
                 return items;
             };
@@ -250,12 +256,16 @@ describe('Dynamic Children Update Tests', () => {
             const initialOrder = await getOrder();
 
             await page.click('#reverse-object-btn');
-            await page.waitForFunction((initial) => {
-                const container = document.querySelector('#object-list-container');
-                const children = container?.children
-                const first = children[0]?.textContent
-                return container && children && children.length === 3 && first === initial[initial.length - 1]
-            }, undefined, initialOrder);
+            await page.waitForFunction(
+                (initial) => {
+                    const container = document.querySelector('#object-list-container');
+                    const children = container?.children;
+                    const first = children[0]?.textContent;
+                    return container && children && children.length === 3 && first === initial[initial.length - 1];
+                },
+                undefined,
+                initialOrder,
+            );
 
             const reversedOrder = await getOrder();
             expect(reversedOrder).toEqual([...initialOrder].reverse());
@@ -270,10 +280,14 @@ describe('Dynamic Children Update Tests', () => {
             const initialCount = await getItemCount();
 
             await page.click('#add-object-btn');
-            await page.waitForFunction((prevCount) => {
-                const items = document.querySelectorAll('#object-list-container .item');
-                return items.length > prevCount;
-            }, {}, initialCount);
+            await page.waitForFunction(
+                (prevCount) => {
+                    const items = document.querySelectorAll('#object-list-container .item');
+                    return items.length > prevCount;
+                },
+                {},
+                initialCount,
+            );
 
             const newCount = await getItemCount();
             expect(newCount).toBe(initialCount + 1);
@@ -289,10 +303,14 @@ describe('Dynamic Children Update Tests', () => {
 
             if (initialCount > 0) {
                 await page.click('#remove-object-btn');
-                await page.waitForFunction((prevCount) => {
-                    const items = document.querySelectorAll('#object-list-container .item');
-                    return items.length < prevCount;
-                }, {}, initialCount);
+                await page.waitForFunction(
+                    (prevCount) => {
+                        const items = document.querySelectorAll('#object-list-container .item');
+                        return items.length < prevCount;
+                    },
+                    {},
+                    initialCount,
+                );
 
                 const newCount = await getItemCount();
                 expect(newCount).toBe(initialCount - 1);
@@ -304,9 +322,9 @@ describe('Dynamic Children Update Tests', () => {
         test('toggles between text and element content', async () => {
             const getFirstItemType = async () => {
                 const container = await page.$('#mixed-content-container');
-                const firstChild = await container.evaluateHandle(el => el.firstChild);
-                const nodeType = await firstChild.evaluate(node => node.nodeType);
-                const textNodeType = 3 // Node.TEXT_NODE
+                const firstChild = await container.evaluateHandle((el) => el.firstChild);
+                const nodeType = await firstChild.evaluate((node) => node.nodeType);
+                const textNodeType = 3; // Node.TEXT_NODE
                 return nodeType === textNodeType ? 'text' : 'element';
             };
 
@@ -324,17 +342,21 @@ describe('Dynamic Children Update Tests', () => {
         test('adds mixed content item', async () => {
             const getItemCount = async () => {
                 const container = await page.$('#mixed-content-container');
-                const childCount = await container.evaluate(el => el.childNodes.length);
+                const childCount = await container.evaluate((el) => el.childNodes.length);
                 return childCount;
             };
 
             const initialCount = await getItemCount();
 
             await page.click('#add-mixed-item-btn');
-            await page.waitForFunction((prevCount) => {
-                const container = document.querySelector('#mixed-content-container');
-                return container && container.childNodes.length > prevCount;
-            }, {}, initialCount);
+            await page.waitForFunction(
+                (prevCount) => {
+                    const container = document.querySelector('#mixed-content-container');
+                    return container && container.childNodes.length > prevCount;
+                },
+                {},
+                initialCount,
+            );
 
             const newCount = await getItemCount();
             expect(newCount).toBe(initialCount + 1);
@@ -343,8 +365,8 @@ describe('Dynamic Children Update Tests', () => {
         test('shuffles mixed content', async () => {
             const getMixedContent = async () => {
                 const container = await page.$('#mixed-content-container');
-                const content = await container.evaluate(el => {
-                    return Array.from(el.childNodes).map(node => {
+                const content = await container.evaluate((el) => {
+                    return Array.from(el.childNodes).map((node) => {
                         if (node.nodeType === Node.TEXT_NODE) {
                             return { type: 'text', content: node.textContent };
                         } else {
@@ -358,11 +380,15 @@ describe('Dynamic Children Update Tests', () => {
             const initialContent = await getMixedContent();
 
             await page.click('#shuffle-mixed-btn');
-            await page.waitForFunction((initial) => {
-                // Wait for DOM to update
-                const container = document.querySelector('#mixed-content-container');
-                return container && container.childNodes.length === initial
-            }, undefined, initialContent.length);
+            await page.waitForFunction(
+                (initial) => {
+                    // Wait for DOM to update
+                    const container = document.querySelector('#mixed-content-container');
+                    return container && container.childNodes.length === initial;
+                },
+                undefined,
+                initialContent.length,
+            );
 
             const shuffledContent = await getMixedContent();
 
@@ -371,8 +397,8 @@ describe('Dynamic Children Update Tests', () => {
 
             // All original content should still exist
             for (const item of initialContent) {
-                const found = shuffledContent.find(shuffled =>
-                    shuffled.type === item.type && shuffled.content === item.content
+                const found = shuffledContent.find(
+                    (shuffled) => shuffled.type === item.type && shuffled.content === item.content,
                 );
                 expect(found).toBeTruthy();
             }
@@ -389,17 +415,21 @@ describe('Dynamic Children Update Tests', () => {
             const initialCount = await getParentCount();
 
             await page.click('#add-nested-parent-btn');
-            await page.waitForFunction((prevCount) => {
-                const parents = document.querySelectorAll('#nested-children-container .nested-container');
-                return parents.length > prevCount;
-            }, {}, initialCount);
+            await page.waitForFunction(
+                (prevCount) => {
+                    const parents = document.querySelectorAll('#nested-children-container .nested-container');
+                    return parents.length > prevCount;
+                },
+                {},
+                initialCount,
+            );
 
             const newCount = await getParentCount();
             expect(newCount).toBe(initialCount + 1);
 
             // Verify the new parent has children
             const lastParent = await page.$('#nested-children-container .nested-container:last-child');
-            const childrenCount = await lastParent.$$eval('.nested-children .item', els => els.length);
+            const childrenCount = await lastParent.$$eval('.nested-children .item', (els) => els.length);
             expect(childrenCount).toBeGreaterThan(0);
         });
 
@@ -414,12 +444,18 @@ describe('Dynamic Children Update Tests', () => {
             const initialChildCount = await getFirstParentChildCount();
 
             await page.click('#add-nested-child-btn');
-            await page.waitForFunction((prevCount) => {
-                const firstParent = document.querySelector('#nested-children-container .nested-container:first-child');
-                if (!firstParent) return false;
-                const children = firstParent.querySelectorAll('.nested-children .item');
-                return children.length > prevCount;
-            }, {}, initialChildCount);
+            await page.waitForFunction(
+                (prevCount) => {
+                    const firstParent = document.querySelector(
+                        '#nested-children-container .nested-container:first-child',
+                    );
+                    if (!firstParent) return false;
+                    const children = firstParent.querySelectorAll('.nested-children .item');
+                    return children.length > prevCount;
+                },
+                {},
+                initialChildCount,
+            );
 
             const newChildCount = await getFirstParentChildCount();
             expect(newChildCount).toBe(initialChildCount + 1);
@@ -436,12 +472,18 @@ describe('Dynamic Children Update Tests', () => {
             const initialChildCount = await getFirstParentChildCount();
 
             await page.click('#remove-nested-child-btn');
-            await page.waitForFunction((prevCount) => {
-                const firstParent = document.querySelector('#nested-children-container .nested-container:first-child');
-                if (!firstParent) return false;
-                const children = firstParent.querySelectorAll('.nested-children .item');
-                return children.length < prevCount;
-            }, {}, initialChildCount);
+            await page.waitForFunction(
+                (prevCount) => {
+                    const firstParent = document.querySelector(
+                        '#nested-children-container .nested-container:first-child',
+                    );
+                    if (!firstParent) return false;
+                    const children = firstParent.querySelectorAll('.nested-children .item');
+                    return children.length < prevCount;
+                },
+                {},
+                initialChildCount,
+            );
 
             const newChildCount = await getFirstParentChildCount();
             expect(newChildCount).toBe(initialChildCount - 1);
@@ -449,8 +491,8 @@ describe('Dynamic Children Update Tests', () => {
 
         test('shuffles parent order', async () => {
             const getParentOrder = async () => {
-                const parents = await page.$$eval('#nested-children-container .nested-container h4', els =>
-                    els.map(el => el.textContent)
+                const parents = await page.$$eval('#nested-children-container .nested-container h4', (els) =>
+                    els.map((el) => el.textContent),
                 );
                 return parents;
             };
@@ -458,10 +500,14 @@ describe('Dynamic Children Update Tests', () => {
             const initialOrder = await getParentOrder();
 
             await page.click('#shuffle-nested-parents-btn');
-            await page.waitForFunction((initial) => {
-                const container = document.querySelector('#nested-children-container');
-                return container && container.children.length === initial
-            }, {}, initialOrder.length);
+            await page.waitForFunction(
+                (initial) => {
+                    const container = document.querySelector('#nested-children-container');
+                    return container && container.children.length === initial;
+                },
+                {},
+                initialOrder.length,
+            );
 
             const shuffledOrder = await getParentOrder();
 
@@ -474,21 +520,28 @@ describe('Dynamic Children Update Tests', () => {
             // reload page here, or there is a race condition from other tests:
             // it could happen that shuffle from previous test is scheduled to the same frame
             // as shuffle from this tests. It creates a situation where result from 'getFirstParentChildOrder' is not longer valid
-            await page.reload()
+            await page.reload();
 
             const getFirstParentChildOrder = async () => {
-                return page.$$eval('#nested-children-container .nested-container:first-child .nested-children .item', els =>
-                    els.map(el => el.textContent)
+                return page.$$eval(
+                    '#nested-children-container .nested-container:first-child .nested-children .item',
+                    (els) => els.map((el) => el.textContent),
                 );
             };
 
             const initialChildOrder = await getFirstParentChildOrder();
 
             await page.click('#shuffle-nested-children-btn');
-            await page.waitForFunction((initial) => {
-                const children = document.querySelectorAll('#nested-children-container .nested-container:first-child .nested-children .item')
-                return children.length === initial
-            }, undefined, initialChildOrder.length);
+            await page.waitForFunction(
+                (initial) => {
+                    const children = document.querySelectorAll(
+                        '#nested-children-container .nested-container:first-child .nested-children .item',
+                    );
+                    return children.length === initial;
+                },
+                undefined,
+                initialChildOrder.length,
+            );
 
             const shuffledChildOrder = await getFirstParentChildOrder();
 
@@ -501,8 +554,8 @@ describe('Dynamic Children Update Tests', () => {
     describe('Keyed Items (Key-based Reconciliation)', () => {
         test('maintains element identity when moving items', async () => {
             const getKeyedItems = async () => {
-                const items = await page.$$eval('#keyed-items-container .item', els =>
-                    els.map(el => ({ id: el.id, text: el.textContent }))
+                const items = await page.$$eval('#keyed-items-container .item', (els) =>
+                    els.map((el) => ({ id: el.id, text: el.textContent })),
                 );
                 return items;
             };
@@ -511,12 +564,19 @@ describe('Dynamic Children Update Tests', () => {
             const firstItem = initialItems[0];
 
             await page.click('#move-keyed-first-to-end-btn');
-            await page.waitForFunction((length, first) => {
-                const container = document.querySelector('#keyed-items-container');
-                return container
-                    && container.children.length === length
-                    && container.children[container.children.length - 1].id === first
-            }, undefined, initialItems.length, initialItems[0].id);
+            await page.waitForFunction(
+                (length, first) => {
+                    const container = document.querySelector('#keyed-items-container');
+                    return (
+                        container &&
+                        container.children.length === length &&
+                        container.children[container.children.length - 1].id === first
+                    );
+                },
+                undefined,
+                initialItems.length,
+                initialItems[0].id,
+            );
 
             const movedItems = await getKeyedItems();
 
@@ -528,8 +588,8 @@ describe('Dynamic Children Update Tests', () => {
 
         test('moves last item to start', async () => {
             const getKeyedItems = async () => {
-                const items = await page.$$eval('#keyed-items-container .item', els =>
-                    els.map(el => ({ id: el.id, text: el.textContent }))
+                const items = await page.$$eval('#keyed-items-container .item', (els) =>
+                    els.map((el) => ({ id: el.id, text: el.textContent })),
                 );
                 return items;
             };
@@ -538,12 +598,15 @@ describe('Dynamic Children Update Tests', () => {
             const lastItem = initialItems[initialItems.length - 1];
 
             await page.click('#move-keyed-last-to-start-btn');
-            await page.waitForFunction((length, last) => {
-                const container = document.querySelector('#keyed-items-container');
-                return container
-                    && container.children.length === length
-                    && container.children[0].id === last
-            }, undefined, initialItems.length, initialItems[initialItems.length - 1].id);
+            await page.waitForFunction(
+                (length, last) => {
+                    const container = document.querySelector('#keyed-items-container');
+                    return container && container.children.length === length && container.children[0].id === last;
+                },
+                undefined,
+                initialItems.length,
+                initialItems[initialItems.length - 1].id,
+            );
 
             const movedItems = await getKeyedItems();
 
@@ -562,10 +625,14 @@ describe('Dynamic Children Update Tests', () => {
             const initialCount = await getKeyedItemCount();
 
             await page.click('#add-keyed-item-btn');
-            await page.waitForFunction((prevCount) => {
-                const items = document.querySelectorAll('#keyed-items-container .item');
-                return items.length > prevCount;
-            }, {}, initialCount);
+            await page.waitForFunction(
+                (prevCount) => {
+                    const items = document.querySelectorAll('#keyed-items-container .item');
+                    return items.length > prevCount;
+                },
+                {},
+                initialCount,
+            );
 
             const newCount = await getKeyedItemCount();
             expect(newCount).toBe(initialCount + 1);
@@ -581,10 +648,14 @@ describe('Dynamic Children Update Tests', () => {
 
             if (initialCount > 0) {
                 await page.click('#remove-keyed-middle-btn');
-                await page.waitForFunction((prevCount) => {
-                    const items = document.querySelectorAll('#keyed-items-container .item');
-                    return items.length < prevCount;
-                }, {}, initialCount);
+                await page.waitForFunction(
+                    (prevCount) => {
+                        const items = document.querySelectorAll('#keyed-items-container .item');
+                        return items.length < prevCount;
+                    },
+                    {},
+                    initialCount,
+                );
 
                 const newCount = await getKeyedItemCount();
                 expect(newCount).toBe(initialCount - 1);
@@ -593,17 +664,22 @@ describe('Dynamic Children Update Tests', () => {
 
         test('sorts keyed items by key', async () => {
             const getKeyedItemKeys = async () => {
-                const items = await page.$$eval('#keyed-items-container .item', els =>
-                    els.map(el => el.textContent.split(':')[0]) // Extract key part
+                const items = await page.$$eval(
+                    '#keyed-items-container .item',
+                    (els) => els.map((el) => el.textContent.split(':')[0]), // Extract key part
                 );
                 return items;
             };
 
             await page.click('#sort-keyed-btn');
-            await page.waitForFunction((length) => {
-                const container = document.querySelector('#keyed-items-container');
-                return container && container.children.length === length
-            }, undefined, await getKeyedItemKeys().then(a => a.length));
+            await page.waitForFunction(
+                (length) => {
+                    const container = document.querySelector('#keyed-items-container');
+                    return container && container.children.length === length;
+                },
+                undefined,
+                await getKeyedItemKeys().then((a) => a.length),
+            );
 
             const sortedKeys = await getKeyedItemKeys();
             const expectedSorted = [...sortedKeys].sort();
@@ -612,8 +688,8 @@ describe('Dynamic Children Update Tests', () => {
 
         test('shuffles keyed items', async () => {
             const getKeyedItems = async () => {
-                const items = await page.$$eval('#keyed-items-container .item', els =>
-                    els.map(el => ({ id: el.id, text: el.textContent }))
+                const items = await page.$$eval('#keyed-items-container .item', (els) =>
+                    els.map((el) => ({ id: el.id, text: el.textContent })),
                 );
                 return items;
             };
@@ -621,10 +697,14 @@ describe('Dynamic Children Update Tests', () => {
             const initialItems = await getKeyedItems();
 
             await page.click('#shuffle-keyed-btn');
-            await page.waitForFunction((length) => {
-                const container = document.querySelector('#keyed-items-container');
-                return container && container.children.length === length
-            }, undefined, initialItems.length);
+            await page.waitForFunction(
+                (length) => {
+                    const container = document.querySelector('#keyed-items-container');
+                    return container && container.children.length === length;
+                },
+                undefined,
+                initialItems.length,
+            );
 
             const shuffledItems = await getKeyedItems();
 
@@ -633,7 +713,7 @@ describe('Dynamic Children Update Tests', () => {
 
             // Each original item should still exist with same ID and content
             for (const initialItem of initialItems) {
-                const foundItem = shuffledItems.find(item => item.id === initialItem.id);
+                const foundItem = shuffledItems.find((item) => item.id === initialItem.id);
                 expect(foundItem).toBeTruthy();
                 expect(foundItem.text).toBe(initialItem.text);
             }
@@ -641,70 +721,76 @@ describe('Dynamic Children Update Tests', () => {
     });
 
     describe('Performance List (Large Dataset)', () => {
-        test('maintains correct order while shuffling', async () => {
-            console.log('Long test start. Estimated to finish in 50 seconds')
-            const getItems = async () => page.$eval('#performance-list-container', el => [...el.children].map((c) => c.textContent))
-            const getStateData = async () => page.evaluate(() => window.__DYNAMIC_CHILDREN.performanceItems)
+        test(
+            'maintains correct order while shuffling',
+            async () => {
+                console.log('Long test start. Estimated to finish in 50 seconds');
+                const getItems = async () =>
+                    page.$eval('#performance-list-container', (el) => [...el.children].map((c) => c.textContent));
+                const getStateData = async () => page.evaluate(() => window.__DYNAMIC_CHILDREN.performanceItems);
 
-            const assertCorrectShuffling = async () => {
-                const itemsShufled = await getItems()
-                const stateItems = await getStateData()
-                const shuffledItemsStr = itemsShufled.join(', ')
-                const stateItemsStr = stateItems.map((item) => `${item.id}: ${item.value}`).join(', ')
-                expect(shuffledItemsStr).toBe(stateItemsStr)
-            }
+                const assertCorrectShuffling = async () => {
+                    const itemsShufled = await getItems();
+                    const stateItems = await getStateData();
+                    const shuffledItemsStr = itemsShufled.join(', ');
+                    const stateItemsStr = stateItems.map((item) => `${item.id}: ${item.value}`).join(', ');
+                    expect(shuffledItemsStr).toBe(stateItemsStr);
+                };
 
-            while (true) {
-                if ((await getItems()).length > 100) break
-                await page.click('#add-performance-items-btn')
-                await waitForUpdates()
-            }
+                while (true) {
+                    if ((await getItems()).length > 100) break;
+                    await page.click('#add-performance-items-btn');
+                    await waitForUpdates();
+                }
 
-            // evaluate initial toggle visibility
-            let toggleState = await page.evaluate(() => {
-                return Boolean(document.querySelector('#performance-items-toggle'))
-            })
+                // evaluate initial toggle visibility
+                let toggleState = await page.evaluate(() => {
+                    return Boolean(document.querySelector('#performance-items-toggle'));
+                });
 
-            // thousand of shuffles with order checking should be enough
-            for (let i = 0; i < 1000; i++) {
-                if (i % 100 === 0) console.log('Large dataset shuffle iteration: ', i)
+                // thousand of shuffles with order checking should be enough
+                for (let i = 0; i < 1000; i++) {
+                    if (i % 100 === 0) console.log('Large dataset shuffle iteration: ', i);
 
-                await page.click('#shuffle-performance-btn')
-                await page.waitForSelector('#performance-items-toggle', { hidden: toggleState })
-                toggleState = !toggleState
+                    await page.click('#shuffle-performance-btn');
+                    await page.waitForSelector('#performance-items-toggle', { hidden: toggleState });
+                    toggleState = !toggleState;
 
-                await assertCorrectShuffling()
-            }
-        }, { timeout: 40000 })
+                    await assertCorrectShuffling();
+                }
+            },
+            { timeout: 50000 },
+        );
 
         test('sorts large dataset', async () => {
-            const getItems = async () => page.$eval('#performance-list-container', el => [...el.children].map((c) => c.textContent))
-            const getStateData = async () => page.evaluate(() => window.__DYNAMIC_CHILDREN.performanceItems)
+            const getItems = async () =>
+                page.$eval('#performance-list-container', (el) => [...el.children].map((c) => c.textContent));
+            const getStateData = async () => page.evaluate(() => window.__DYNAMIC_CHILDREN.performanceItems);
 
             // shuffle first
             let toggleState = await page.evaluate(() => {
-                return Boolean(document.querySelector('#performance-items-toggle'))
-            })
-            await page.click('#shuffle-performance-btn')
-            await page.waitForSelector('#performance-items-toggle', { hidden: toggleState })
-            toggleState = !toggleState
+                return Boolean(document.querySelector('#performance-items-toggle'));
+            });
+            await page.click('#shuffle-performance-btn');
+            await page.waitForSelector('#performance-items-toggle', { hidden: toggleState });
+            toggleState = !toggleState;
 
             // then sort
             await page.click('#sort-performance-btn');
-            await page.waitForSelector('#performance-items-toggle', { hidden: toggleState })
+            await page.waitForSelector('#performance-items-toggle', { hidden: toggleState });
 
-            const items = await getItems()
-            const stateItems = await getStateData()
-            const sortedStateItems = [...stateItems].sort((a, b) => a.id - b.id)
+            const items = await getItems();
+            const stateItems = await getStateData();
+            const sortedStateItems = [...stateItems].sort((a, b) => a.id - b.id);
 
-            const itemsStr = items.join(', ')
-            const stateItemsStr = stateItems.map((item) => `${item.id}: ${item.value}`).join(', ')
-            const stateItemsSortedStr = sortedStateItems.map((item) => `${item.id}: ${item.value}`).join(', ')
+            const itemsStr = items.join(', ');
+            const stateItemsStr = stateItems.map((item) => `${item.id}: ${item.value}`).join(', ');
+            const stateItemsSortedStr = sortedStateItems.map((item) => `${item.id}: ${item.value}`).join(', ');
 
             // firstly, verify items are sorted
-            expect(stateItemsStr).toBe(stateItemsSortedStr)
+            expect(stateItemsStr).toBe(stateItemsSortedStr);
             // and then that DOM reflects the state
-            expect(itemsStr).toBe(stateItemsStr)
+            expect(itemsStr).toBe(stateItemsStr);
         });
 
         test('adds multiple items to large dataset', async () => {
@@ -716,10 +802,14 @@ describe('Dynamic Children Update Tests', () => {
             const initialCount = await getPerformanceItemCount();
 
             await page.click('#add-performance-items-btn');
-            await page.waitForFunction((prevCount) => {
-                const items = document.querySelectorAll('#performance-list-container .item');
-                return items.length === prevCount + 10;
-            }, {}, initialCount);
+            await page.waitForFunction(
+                (prevCount) => {
+                    const items = document.querySelectorAll('#performance-list-container .item');
+                    return items.length === prevCount + 10;
+                },
+                {},
+                initialCount,
+            );
 
             const newCount = await getPerformanceItemCount();
             expect(newCount).toBe(initialCount + 10);
@@ -731,13 +821,17 @@ describe('Dynamic Children Update Tests', () => {
                 return items.length;
             };
 
-            const initialCount = await getPerformanceItemCount()
+            const initialCount = await getPerformanceItemCount();
 
             await page.click('#remove-performance-items-btn');
-            await page.waitForFunction((initial) => {
-                const container = document.querySelector('#performance-list-container');
-                return container && container.children.length === initial - 10
-            }, undefined, initialCount);
+            await page.waitForFunction(
+                (initial) => {
+                    const container = document.querySelector('#performance-list-container');
+                    return container && container.children.length === initial - 10;
+                },
+                undefined,
+                initialCount,
+            );
 
             // Verify operation completed without errors
             const count = await page.$$('#performance-list-container .item');
@@ -746,66 +840,72 @@ describe('Dynamic Children Update Tests', () => {
     });
 
     describe('Repeated List (repeated keys in a list)', () => {
-        test('maintains correct order while shuffling', async () => {
-            console.log('Long test start. Estimated to finish in 50 seconds')
-            const getItems = async () => page.$eval('#repeated-list-container', el => [...el.children].map((c) => c.textContent))
-            const getStateData = async () => page.evaluate(() => window.__DYNAMIC_CHILDREN.repeatedItems)
+        test(
+            'maintains correct order while shuffling',
+            async () => {
+                console.log('Long test start. Estimated to finish in 50 seconds');
+                const getItems = async () =>
+                    page.$eval('#repeated-list-container', (el) => [...el.children].map((c) => c.textContent));
+                const getStateData = async () => page.evaluate(() => window.__DYNAMIC_CHILDREN.repeatedItems);
 
-            const assertCorrectShuffling = async () => {
-                const itemsShufled = await getItems()
-                const stateItems = await getStateData()
-                expect(itemsShufled.join(', ')).toBe(stateItems.join(', '))
-            }
+                const assertCorrectShuffling = async () => {
+                    const itemsShufled = await getItems();
+                    const stateItems = await getStateData();
+                    expect(itemsShufled.join(', ')).toBe(stateItems.join(', '));
+                };
 
-            while ((await getItems()).length < 100) {
-                await page.click('#add-repeated-items-btn')
-                await waitForUpdates()
-            }
+                while ((await getItems()).length < 100) {
+                    await page.click('#add-repeated-items-btn');
+                    await waitForUpdates();
+                }
 
-            // evaluate initial toggle visibility
-            let toggleState = await page.evaluate(() => {
-                return Boolean(document.querySelector('#repeated-items-toggle'))
-            })
+                // evaluate initial toggle visibility
+                let toggleState = await page.evaluate(() => {
+                    return Boolean(document.querySelector('#repeated-items-toggle'));
+                });
 
-            // thousand of shuffles with order checking should be enough
-            for (let i = 0; i < 1000; i++) {
-                if (i % 100 === 0) console.log('Repeated items shuffle iteration: ', i)
+                // thousand of shuffles with order checking should be enough
+                for (let i = 0; i < 1000; i++) {
+                    if (i % 100 === 0) console.log('Repeated items shuffle iteration: ', i);
 
-                await page.click('#shuffle-repeated-btn')
-                await page.waitForSelector('#repeated-items-toggle', { hidden: toggleState })
-                toggleState = !toggleState
+                    await page.click('#shuffle-repeated-btn');
+                    await page.waitForSelector('#repeated-items-toggle', { hidden: toggleState });
+                    toggleState = !toggleState;
 
-                await assertCorrectShuffling()
-            }
-        }, { timeout: 40000 })
+                    await assertCorrectShuffling();
+                }
+            },
+            { timeout: 40000 },
+        );
 
         test('sorts dataset with repeated keys', async () => {
-            const getItems = async () => page.$eval('#repeated-list-container', el => [...el.children].map((c) => c.textContent))
-            const getStateData = async () => page.evaluate(() => window.__DYNAMIC_CHILDREN.repeatedItems)
+            const getItems = async () =>
+                page.$eval('#repeated-list-container', (el) => [...el.children].map((c) => c.textContent));
+            const getStateData = async () => page.evaluate(() => window.__DYNAMIC_CHILDREN.repeatedItems);
 
             // shuffle first
             let toggleState = await page.evaluate(() => {
-                return Boolean(document.querySelector('#repeated-items-toggle'))
-            })
-            await page.click('#shuffle-repeated-btn')
-            await page.waitForSelector('#repeated-items-toggle', { hidden: toggleState })
-            toggleState = !toggleState
+                return Boolean(document.querySelector('#repeated-items-toggle'));
+            });
+            await page.click('#shuffle-repeated-btn');
+            await page.waitForSelector('#repeated-items-toggle', { hidden: toggleState });
+            toggleState = !toggleState;
 
             await page.click('#sort-repeated-btn');
-            await page.waitForSelector('#repeated-items-toggle', { hidden: toggleState })
+            await page.waitForSelector('#repeated-items-toggle', { hidden: toggleState });
 
-            const items = await getItems()
-            const stateItems = await getStateData()
-            const sortedStateItems = [...stateItems].sort((a, b) => a - b)
+            const items = await getItems();
+            const stateItems = await getStateData();
+            const sortedStateItems = [...stateItems].sort((a, b) => a - b);
 
-            const itemsStr = items.join(', ')
-            const stateItemsStr = stateItems.join(', ')
-            const stateItemsSortedStr = sortedStateItems.join(', ')
+            const itemsStr = items.join(', ');
+            const stateItemsStr = stateItems.join(', ');
+            const stateItemsSortedStr = sortedStateItems.join(', ');
 
             // firstly, verify items are sorted
-            expect(stateItemsStr).toBe(stateItemsSortedStr)
+            expect(stateItemsStr).toBe(stateItemsSortedStr);
             // and then that DOM reflects the state
-            expect(itemsStr).toBe(stateItemsStr)
+            expect(itemsStr).toBe(stateItemsStr);
         });
 
         test('adds multiple items to dataset with repeated keys', async () => {
@@ -816,15 +916,20 @@ describe('Dynamic Children Update Tests', () => {
 
             const initialCount = await getRepeatedItemCount();
             const maxId = await page.evaluate(() => {
-                const maxIdContainer = document.querySelector('#repeated-list-max-id')
-                return parseInt(maxIdContainer.textContent, 10)
-            })
+                const maxIdContainer = document.querySelector('#repeated-list-max-id');
+                return parseInt(maxIdContainer.textContent, 10);
+            });
 
             await page.click('#add-repeated-items-btn');
-            await page.waitForFunction((prevCount, nextId) => {
-                const items = document.querySelectorAll('#repeated-list-container .item');
-                return items.length === prevCount + nextId;
-            }, {}, initialCount, maxId + 1);
+            await page.waitForFunction(
+                (prevCount, nextId) => {
+                    const items = document.querySelectorAll('#repeated-list-container .item');
+                    return items.length === prevCount + nextId;
+                },
+                {},
+                initialCount,
+                maxId + 1,
+            );
 
             const newCount = await getRepeatedItemCount();
             expect(newCount).toBe(initialCount + maxId + 1);
@@ -836,13 +941,17 @@ describe('Dynamic Children Update Tests', () => {
                 return items.length;
             };
 
-            const initialCount = await getRepeatedItemCount()
+            const initialCount = await getRepeatedItemCount();
 
             await page.click('#remove-repeated-items-btn');
-            await page.waitForFunction((initial) => {
-                const container = document.querySelector('#repeated-list-container');
-                return container && container.children.length === initial - 10
-            }, undefined, initialCount);
+            await page.waitForFunction(
+                (initial) => {
+                    const container = document.querySelector('#repeated-list-container');
+                    return container && container.children.length === initial - 10;
+                },
+                undefined,
+                initialCount,
+            );
 
             // Verify operation completed without errors
             const count = await page.$$('#repeated-list-container .item');
@@ -860,11 +969,16 @@ describe('Dynamic Children Update Tests', () => {
             // Test toggling A
             const initialAVisible = await isConditionalVisible('conditional-a');
             await page.click('#toggle-conditional-a-btn');
-            await page.waitForFunction((id, prevVisible) => {
-                const element = document.querySelector(`#${id}`);
-                const currentVisible = element !== null;
-                return currentVisible !== prevVisible;
-            }, {}, 'conditional-a', initialAVisible);
+            await page.waitForFunction(
+                (id, prevVisible) => {
+                    const element = document.querySelector(`#${id}`);
+                    const currentVisible = element !== null;
+                    return currentVisible !== prevVisible;
+                },
+                {},
+                'conditional-a',
+                initialAVisible,
+            );
 
             const newAVisible = await isConditionalVisible('conditional-a');
             expect(newAVisible).toBe(!initialAVisible);
@@ -872,11 +986,16 @@ describe('Dynamic Children Update Tests', () => {
             // Test toggling B
             const initialBVisible = await isConditionalVisible('conditional-b');
             await page.click('#toggle-conditional-b-btn');
-            await page.waitForFunction((id, prevVisible) => {
-                const element = document.querySelector(`#${id}`);
-                const currentVisible = element !== null;
-                return currentVisible !== prevVisible;
-            }, {}, 'conditional-b', initialBVisible);
+            await page.waitForFunction(
+                (id, prevVisible) => {
+                    const element = document.querySelector(`#${id}`);
+                    const currentVisible = element !== null;
+                    return currentVisible !== prevVisible;
+                },
+                {},
+                'conditional-b',
+                initialBVisible,
+            );
 
             const newBVisible = await isConditionalVisible('conditional-b');
             expect(newBVisible).toBe(!initialBVisible);
@@ -920,8 +1039,8 @@ describe('Dynamic Children Update Tests', () => {
             expect(await page.$('#conditional-static-start')).toBeTruthy();
             expect(await page.$('#conditional-static-end')).toBeTruthy();
 
-            const startText = await page.$eval('#conditional-static-start', el => el.textContent);
-            const endText = await page.$eval('#conditional-static-end', el => el.textContent);
+            const startText = await page.$eval('#conditional-static-start', (el) => el.textContent);
+            const endText = await page.$eval('#conditional-static-end', (el) => el.textContent);
 
             expect(startText).toBe('Start');
             expect(endText).toBe('End');
@@ -938,16 +1057,20 @@ describe('Dynamic Children Update Tests', () => {
             const initialCount = await getChildCount();
 
             await page.click('#increase-count-btn');
-            await page.waitForFunction((prevCount) => {
-                const items = document.querySelectorAll('#dynamic-count-container .item');
-                return items.length > prevCount;
-            }, {}, initialCount);
+            await page.waitForFunction(
+                (prevCount) => {
+                    const items = document.querySelectorAll('#dynamic-count-container .item');
+                    return items.length > prevCount;
+                },
+                {},
+                initialCount,
+            );
 
             const newCount = await getChildCount();
             expect(newCount).toBe(initialCount + 1);
 
             // Verify count display updates
-            const displayText = await page.$eval('#dynamic-count-display', el => el.textContent);
+            const displayText = await page.$eval('#dynamic-count-display', (el) => el.textContent);
             expect(displayText).toBe(`Count: ${newCount}`);
         });
 
@@ -961,10 +1084,14 @@ describe('Dynamic Children Update Tests', () => {
 
             if (initialCount > 0) {
                 await page.click('#decrease-count-btn');
-                await page.waitForFunction((prevCount) => {
-                    const items = document.querySelectorAll('#dynamic-count-container .item');
-                    return items.length < prevCount;
-                }, {}, initialCount);
+                await page.waitForFunction(
+                    (prevCount) => {
+                        const items = document.querySelectorAll('#dynamic-count-container .item');
+                        return items.length < prevCount;
+                    },
+                    {},
+                    initialCount,
+                );
 
                 const newCount = await getChildCount();
                 expect(newCount).toBe(initialCount - 1);
@@ -981,7 +1108,7 @@ describe('Dynamic Children Update Tests', () => {
             const count = await page.$$('#dynamic-count-container .item');
             expect(count.length).toBe(0);
 
-            const displayText = await page.$eval('#dynamic-count-display', el => el.textContent);
+            const displayText = await page.$eval('#dynamic-count-display', (el) => el.textContent);
             expect(displayText).toBe('Count: 0');
         });
 
@@ -995,7 +1122,7 @@ describe('Dynamic Children Update Tests', () => {
             const count = await page.$$('#dynamic-count-container .item');
             expect(count.length).toBe(10);
 
-            const displayText = await page.$eval('#dynamic-count-display', el => el.textContent);
+            const displayText = await page.$eval('#dynamic-count-display', (el) => el.textContent);
             expect(displayText).toBe('Count: 10');
         });
     });
@@ -1004,17 +1131,21 @@ describe('Dynamic Children Update Tests', () => {
         test('adds text content to complex list', async () => {
             const getComplexItemCount = async () => {
                 const container = await page.$('#complex-scenario-container');
-                const childCount = await container.evaluate(el => el.childNodes.length);
+                const childCount = await container.evaluate((el) => el.childNodes.length);
                 return childCount;
             };
 
             const initialCount = await getComplexItemCount();
 
             await page.click('#add-complex-text-btn');
-            await page.waitForFunction((prevCount) => {
-                const container = document.querySelector('#complex-scenario-container');
-                return container && container.childNodes.length > prevCount;
-            }, {}, initialCount);
+            await page.waitForFunction(
+                (prevCount) => {
+                    const container = document.querySelector('#complex-scenario-container');
+                    return container && container.childNodes.length > prevCount;
+                },
+                {},
+                initialCount,
+            );
 
             const newCount = await getComplexItemCount();
             expect(newCount).toBe(initialCount + 2); // element + marker
@@ -1023,17 +1154,21 @@ describe('Dynamic Children Update Tests', () => {
         test('adds element content to complex list', async () => {
             const getComplexItemCount = async () => {
                 const container = await page.$('#complex-scenario-container');
-                const childCount = await container.evaluate(el => el.childNodes.length);
+                const childCount = await container.evaluate((el) => el.childNodes.length);
                 return childCount;
             };
 
             const initialCount = await getComplexItemCount();
 
             await page.click('#add-complex-element-btn');
-            await page.waitForFunction((prevCount) => {
-                const container = document.querySelector('#complex-scenario-container');
-                return container && container.childNodes.length > prevCount;
-            }, {}, initialCount);
+            await page.waitForFunction(
+                (prevCount) => {
+                    const container = document.querySelector('#complex-scenario-container');
+                    return container && container.childNodes.length > prevCount;
+                },
+                {},
+                initialCount,
+            );
 
             const newCount = await getComplexItemCount();
             expect(newCount).toBe(initialCount + 2); // element + marker comment
@@ -1042,20 +1177,24 @@ describe('Dynamic Children Update Tests', () => {
         test('toggles first item type between text and element', async () => {
             const getFirstItemType = async () => {
                 const container = await page.$('#complex-scenario-container');
-                const firstChild = await container.evaluateHandle(el => el.firstChild);
-                const nodeType = await firstChild.evaluate(node => node.nodeType);
+                const firstChild = await container.evaluateHandle((el) => el.firstChild);
+                const nodeType = await firstChild.evaluate((node) => node.nodeType);
                 return nodeType === 3 ? 'text' : 'element';
             };
 
             const initialType = await getFirstItemType();
 
             await page.click('#toggle-complex-type-btn');
-            await page.waitForFunction((prevType) => {
-                const container = document.querySelector('#complex-scenario-container');
-                if (!container || !container.firstChild) return false;
-                const currentType = container.firstChild.nodeType === Node.TEXT_NODE ? 'text' : 'element';
-                return currentType !== prevType;
-            }, {}, initialType);
+            await page.waitForFunction(
+                (prevType) => {
+                    const container = document.querySelector('#complex-scenario-container');
+                    if (!container || !container.firstChild) return false;
+                    const currentType = container.firstChild.nodeType === Node.TEXT_NODE ? 'text' : 'element';
+                    return currentType !== prevType;
+                },
+                {},
+                initialType,
+            );
 
             const newType = await getFirstItemType();
             expect(newType).not.toBe(initialType);
@@ -1064,14 +1203,16 @@ describe('Dynamic Children Update Tests', () => {
         test('shuffles complex mixed content', async () => {
             const getComplexContent = async () => {
                 const container = await page.$('#complex-scenario-container');
-                const content = await container.evaluate(el => {
-                    return Array.from(el.childNodes).map(node => {
-                        if (node.nodeType === Node.TEXT_NODE) {
-                            return { type: 'text', content: node.textContent.trim() };
-                        } else {
-                            return { type: 'element', content: node.textContent, id: node.id };
-                        }
-                    }).filter(item => item.content); // Filter out empty text nodes
+                const content = await container.evaluate((el) => {
+                    return Array.from(el.childNodes)
+                        .map((node) => {
+                            if (node.nodeType === Node.TEXT_NODE) {
+                                return { type: 'text', content: node.textContent.trim() };
+                            } else {
+                                return { type: 'element', content: node.textContent, id: node.id };
+                            }
+                        })
+                        .filter((item) => item.content); // Filter out empty text nodes
                 });
                 return content;
             };
@@ -1092,8 +1233,8 @@ describe('Dynamic Children Update Tests', () => {
 
             // All original content should still exist
             for (const item of initialContent) {
-                const found = shuffledContent.find(shuffled =>
-                    shuffled.type === item.type && shuffled.content === item.content
+                const found = shuffledContent.find(
+                    (shuffled) => shuffled.type === item.type && shuffled.content === item.content,
                 );
                 expect(found).toBeTruthy();
             }
@@ -1102,17 +1243,21 @@ describe('Dynamic Children Update Tests', () => {
         test('removes item from middle of complex list', async () => {
             const getComplexItemCount = async () => {
                 const container = await page.$('#complex-scenario-container');
-                const childCount = await container.evaluate(el => el.childNodes.length);
+                const childCount = await container.evaluate((el) => el.childNodes.length);
                 return childCount;
             };
 
             const initialCount = await getComplexItemCount();
 
             await page.click('#remove-complex-middle-btn');
-            await page.waitForFunction((prevCount) => {
-                const container = document.querySelector('#complex-scenario-container');
-                return container && container.childNodes.length < prevCount;
-            }, {}, initialCount);
+            await page.waitForFunction(
+                (prevCount) => {
+                    const container = document.querySelector('#complex-scenario-container');
+                    return container && container.childNodes.length < prevCount;
+                },
+                {},
+                initialCount,
+            );
 
             const newCount = await getComplexItemCount();
             expect(newCount).toBe(initialCount - 2); // element + marker
@@ -1122,15 +1267,15 @@ describe('Dynamic Children Update Tests', () => {
     describe('Edge Cases and Error Handling', () => {
         test('handles rapid consecutive operations', async () => {
             const getItems = async () => {
-                const items = await page.$$eval('#simple-list-container .item', els =>
-                    els.map(el => el.textContent)
+                const items = await page.$$eval('#simple-list-container .item', (els) =>
+                    els.map((el) => el.textContent),
                 );
                 return items;
             };
             // Perform rapid operations on simple list
             await page.click('#reset-simple-btn');
             await page.waitForSelector('#simple-item-1');
-            expect(await getItems()).toEqual(['Item 1', 'Item 2', 'Item 3'])
+            expect(await getItems()).toEqual(['Item 1', 'Item 2', 'Item 3']);
 
             // Rapid add/remove operations
             for (let i = 0; i < 5; i++) {
@@ -1140,10 +1285,10 @@ describe('Dynamic Children Update Tests', () => {
             }
 
             await page.waitForFunction(() => {
-                const items = document.querySelectorAll('#simple-list-container .item')
-                const texts = [...items].map(el => el.textContent).join(', ')
-                return texts === 'Item 13, Item 11, Item 9, Item 7, Item 5, Item 1, Item 2, Item 3'
-            })
+                const items = document.querySelectorAll('#simple-list-container .item');
+                const texts = [...items].map((el) => el.textContent).join(', ');
+                return texts === 'Item 13, Item 11, Item 9, Item 7, Item 5, Item 1, Item 2, Item 3';
+            });
 
             expect(await getItems()).toEqual([
                 'Item 13',
@@ -1153,16 +1298,16 @@ describe('Dynamic Children Update Tests', () => {
                 'Item 5',
                 'Item 1',
                 'Item 2',
-                'Item 3'
-            ])
+                'Item 3',
+            ]);
 
             // Verify list is still functional
             const items = await page.$$('#simple-list-container .item');
             expect(items.length).toBe(8);
 
             // Verify items have correct content
-            const itemTexts = await page.$$eval('#simple-list-container .item', els =>
-                els.map(el => el.textContent)
+            const itemTexts = await page.$$eval('#simple-list-container .item', (els) =>
+                els.map((el) => el.textContent),
             );
 
             for (const text of itemTexts) {
@@ -1205,7 +1350,7 @@ describe('Dynamic Children Update Tests', () => {
             await page.click('#remove-object-btn');
 
             // wait 2 frames to guarantee all updates has passed
-            await waitForUpdates()
+            await waitForUpdates();
 
             // Verify container still exists and is functional
             const container = await page.$('#object-list-container');
@@ -1216,9 +1361,9 @@ describe('Dynamic Children Update Tests', () => {
 
             // Verify each item has proper structure
             for (const item of items) {
-                const id = await item.evaluate(el => el.id);
-                const className = await item.evaluate(el => el.className);
-                const textContent = await item.evaluate(el => el.textContent);
+                const id = await item.evaluate((el) => el.id);
+                const className = await item.evaluate((el) => el.className);
+                const textContent = await item.evaluate((el) => el.textContent);
 
                 expect(id).toMatch(/^object-item-\d+$/);
                 expect(className).toContain('item');
@@ -1254,10 +1399,10 @@ describe('Dynamic Children Update Tests', () => {
             const getElementReference = async (selector: string) => {
                 const element = await page.$(selector);
                 if (!element) return null;
-                return await element.evaluate(el => ({
+                return await element.evaluate((el) => ({
                     id: el.id,
                     className: el.className,
-                    textContent: el.textContent
+                    textContent: el.textContent,
                 }));
             };
 
@@ -1277,9 +1422,9 @@ describe('Dynamic Children Update Tests', () => {
 
         test('handles mixed content type changes gracefully', async () => {
             const initialCount = await page.evaluate(() => {
-                const container = document.querySelector('#mixed-content-container')
-                return container.children.length
-            })
+                const container = document.querySelector('#mixed-content-container');
+                return container.children.length;
+            });
             // Toggle multiple mixed elements
             await page.click('#toggle-mixed-0-btn');
             await page.click('#toggle-mixed-1-btn');
@@ -1291,24 +1436,28 @@ describe('Dynamic Children Update Tests', () => {
             // Shuffle mixed content
             await page.click('#shuffle-mixed-btn');
 
-            await page.waitForFunction((length) => {
-                const container = document.querySelector('#mixed-content-container')
-                return container.children.length === length + 1
-            }, undefined, initialCount)
+            await page.waitForFunction(
+                (length) => {
+                    const container = document.querySelector('#mixed-content-container');
+                    return container.children.length === length + 1;
+                },
+                undefined,
+                initialCount,
+            );
 
             // Verify container is still functional
             const container = await page.$('#mixed-content-container');
             expect(container).toBeTruthy();
 
-            const childCount = await container.evaluate(el => el.childNodes.length);
+            const childCount = await container.evaluate((el) => el.childNodes.length);
             expect(childCount).toBeGreaterThan(0);
         });
 
         test('maintains performance with large dataset operations', async () => {
             const initialCount = await page.evaluate(() => {
-                const container = document.querySelector('#performance-list-container')
-                return container.children.length
-            })
+                const container = document.querySelector('#performance-list-container');
+                return container.children.length;
+            });
 
             const startTime = Date.now();
 
@@ -1318,10 +1467,14 @@ describe('Dynamic Children Update Tests', () => {
             await page.click('#reverse-performance-btn');
             await page.click('#add-performance-items-btn');
 
-            await page.waitForFunction((length) => {
-                const container = document.querySelector('#performance-list-container')
-                return container.children.length === length
-            }, undefined, initialCount)
+            await page.waitForFunction(
+                (length) => {
+                    const container = document.querySelector('#performance-list-container');
+                    return container.children.length === length;
+                },
+                undefined,
+                initialCount,
+            );
 
             const endTime = Date.now();
             const duration = endTime - startTime;
@@ -1344,7 +1497,7 @@ describe('Dynamic Children Update Tests', () => {
             }
 
             // wait 2 frames to guarantee all updates has passed
-            await waitForUpdates()
+            await waitForUpdates();
 
             // Verify structure is still intact
             const parents = await page.$$('#nested-children-container .nested-container');
@@ -1396,7 +1549,7 @@ describe('Dynamic Children Update Tests', () => {
             await page.click('#move-keyed-last-to-start-btn');
             await page.click('#sort-keyed-btn');
 
-            await waitForUpdates()
+            await waitForUpdates();
 
             const endTime = Date.now();
             const duration = endTime - startTime;
@@ -1412,9 +1565,7 @@ describe('Dynamic Children Update Tests', () => {
         test('minimal DOM manipulation during shuffles', async () => {
             // Get initial DOM state
             const getItemIds = async () => {
-                const items = await page.$$eval('#object-list-container .item', els =>
-                    els.map(el => el.id)
-                );
+                const items = await page.$$eval('#object-list-container .item', (els) => els.map((el) => el.id));
                 return items;
             };
 
@@ -1425,7 +1576,7 @@ describe('Dynamic Children Update Tests', () => {
             await page.click('#shuffle-object-btn');
             await page.click('#shuffle-object-btn');
 
-            await waitForUpdates()
+            await waitForUpdates();
 
             const finalIds = await getItemIds();
 
@@ -1442,7 +1593,7 @@ describe('Dynamic Children Update Tests', () => {
                 await page.click('#toggle-conditional-b-btn');
             }
 
-            await waitForUpdates()
+            await waitForUpdates();
 
             const endTime = Date.now();
             const duration = endTime - startTime;
@@ -1461,8 +1612,8 @@ async function waitForUpdates() {
     await page.evaluate(async () => {
         return new Promise((resolve) => {
             window.requestAnimationFrame(() => {
-                window.requestAnimationFrame(resolve)
-            })
-        })
-    })
+                window.requestAnimationFrame(resolve);
+            });
+        });
+    });
 }

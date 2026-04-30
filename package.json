@@ -1,16 +1,17 @@
 {
-  "name": "e",
-  "private": true,
-  "scripts": {
-      "server": "START_SERVER=true bun run ./tests/server.ts"
-  },
-  "devDependencies": {
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
-  },
-  "dependencies": {
-    "puppeteer": "^24.9.0"
-  }
+    "name": "e",
+    "private": true,
+    "scripts": {
+        "server": "START_SERVER=true bun run ./tests/server.ts"
+    },
+    "devDependencies": {
+        "@types/bun": "latest",
+        "prettier": "^3.8.3"
+    },
+    "peerDependencies": {
+        "typescript": "^5"
+    },
+    "dependencies": {
+        "puppeteer": "^24.9.0"
+    }
 }

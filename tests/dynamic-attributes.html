@@ -1,64 +1,62 @@
 <!doctype html>
 <html>
+    <head>
+        <script src="../e.js" defer></script>
+        <style>
+            .test-section {
+                margin: 20px 0;
+                padding: 10px;
+                border: 1px solid #ccc;
+            }
 
-<head>
-    <script src="../e.js" defer></script>
-    <style>
-        .test-section {
-            margin: 20px 0;
-            padding: 10px;
-            border: 1px solid #ccc;
-        }
+            .controls {
+                margin: 10px 0;
+            }
 
-        .controls {
-            margin: 10px 0;
-        }
+            button {
+                margin: 5px;
+                padding: 5px 10px;
+            }
 
-        button {
-            margin: 5px;
-            padding: 5px 10px;
-        }
+            .initial-style {
+                background-color: #ffcccc;
+                padding: 10px;
+                border: 1px solid red;
+            }
 
-        .initial-style {
-            background-color: #ffcccc;
-            padding: 10px;
-            border: 1px solid red;
-        }
+            .updated-style {
+                background-color: #ccffcc;
+                padding: 15px;
+                border: 2px solid green;
+            }
 
-        .updated-style {
-            background-color: #ccffcc;
-            padding: 15px;
-            border: 2px solid green;
-        }
+            .dynamic-class {
+                font-weight: bold;
+            }
 
-        .dynamic-class {
-            font-weight: bold;
-        }
+            .another-class {
+                font-style: italic;
+            }
 
-        .another-class {
-            font-style: italic;
-        }
+            .test-element {
+                margin: 10px 0;
+                padding: 5px;
+                border: 1px solid #999;
+            }
 
-        .test-element {
-            margin: 10px 0;
-            padding: 5px;
-            border: 1px solid #999;
-        }
+            .hidden-element {
+                display: none;
+            }
 
-        .hidden-element {
-            display: none;
-        }
+            .visible-element {
+                display: block;
+            }
+        </style>
+    </head>
 
-        .visible-element {
-            display: block;
-        }
-    </style>
-</head>
-
-<body>
-    <h1>Dynamic Attributes Update Test</h1>
-    <div id="container"></div>
-    <script src="./dynamic-attributes.js"></script>
-</body>
-
+    <body>
+        <h1>Dynamic Attributes Update Test</h1>
+        <div id="container"></div>
+        <script src="./dynamic-attributes.js"></script>
+    </body>
 </html>

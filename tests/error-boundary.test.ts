@@ -1,7 +1,7 @@
 import { beforeAll, afterAll, describe, expect, test, beforeEach } from 'bun:test';
 import { Page } from 'puppeteer';
 
-let page: Page | undefined
+let page: Page | undefined;
 
 beforeAll(async () => {
     if (!global.__E2E_BROWSER__) {
@@ -26,8 +26,8 @@ describe('Error Boundary Tests', () => {
 
     describe('Conditional Component Error Boundary', () => {
         beforeEach(async () => {
-            await page.click('#reset-conditional-error-btn')
-        })
+            await page.click('#reset-conditional-error-btn');
+        });
 
         test('handles error in conditional component', async () => {
             // Show conditional component
@@ -38,8 +38,9 @@ describe('Error Boundary Tests', () => {
             await page.click('#trigger-conditional-error-btn');
             await page.waitForSelector('#conditional-error-fallback');
 
-            expect(await page.$eval('#conditional-error-fallback', el => el.textContent))
-                .toBe('Conditional Error: Conditional component error');
+            expect(await page.$eval('#conditional-error-fallback', (el) => el.textContent)).toBe(
+                'Conditional Error: Conditional component error',
+            );
             expect(await page.$('#conditional-success-component')).toBeNull();
         });
 
@@ -78,7 +79,7 @@ describe('Error Boundary Tests', () => {
     describe('Type Update Error Boundary', () => {
         beforeEach(async () => {
             await page.click('#reset-element-type-btn');
-        })
+        });
 
         test('handles error during type updates', async () => {
             // Show component
@@ -114,7 +115,7 @@ describe('Error Boundary Tests', () => {
         beforeEach(async () => {
             await page.click('#reset-attributes-value-btn');
             await page.waitForSelector('#attributes-success-component', { hidden: true });
-        })
+        });
 
         test('handles error during attributes update', async () => {
             // Show component
@@ -148,8 +149,8 @@ describe('Error Boundary Tests', () => {
     describe('Single Attribute Update Error Boundary', () => {
         beforeEach(async () => {
             await page.click('#reset-single-attr-value-btn');
-            await page.waitForSelector('#single-attr-success-component', { hidden: true })
-        })
+            await page.waitForSelector('#single-attr-success-component', { hidden: true });
+        });
 
         test('handles error during single attribute update', async () => {
             // Show component
@@ -184,7 +185,7 @@ describe('Error Boundary Tests', () => {
     describe('Children Update Error Boundary', () => {
         beforeEach(async () => {
             await page.click('#reset-children-count-btn');
-        })
+        });
 
         test('handles error during children update', async () => {
             // Show component
@@ -230,7 +231,7 @@ describe('Error Boundary Tests', () => {
                     child3: !!document.querySelector('#nested-child3-success'),
                     nestedChild1: !!document.querySelector('#nested-nested-child1-success'),
                     nestedChild2: !!document.querySelector('#nested-nested-child2-success'),
-                    childErrors: document.querySelectorAll('.child-error').length
+                    childErrors: document.querySelectorAll('.child-error').length,
                 };
             });
         };
@@ -243,26 +244,23 @@ describe('Error Boundary Tests', () => {
 
                 const getAllElements = (element) => {
                     const elements = [];
-                    const walker = document.createTreeWalker(
-                        element,
-                        NodeFilter.SHOW_ELEMENT,
-                        {
-                            acceptNode: (node) => {
-                                // Only include elements with IDs that are part of our nested structure
-                                if (node.id && (
-                                    node.id.includes('nested-parent') ||
+                    const walker = document.createTreeWalker(element, NodeFilter.SHOW_ELEMENT, {
+                        acceptNode: (node) => {
+                            // Only include elements with IDs that are part of our nested structure
+                            if (
+                                node.id &&
+                                (node.id.includes('nested-parent') ||
                                     node.id.includes('nested-child') ||
-                                    node.id.includes('nested-nested-child')
-                                )) {
-                                    return NodeFilter.FILTER_ACCEPT;
-                                }
-                                return NodeFilter.FILTER_SKIP;
+                                    node.id.includes('nested-nested-child'))
+                            ) {
+                                return NodeFilter.FILTER_ACCEPT;
                             }
-                        }
-                    );
+                            return NodeFilter.FILTER_SKIP;
+                        },
+                    });
 
                     let currentNode;
-                    while (currentNode = walker.nextNode()) {
+                    while ((currentNode = walker.nextNode())) {
                         elements.push(currentNode.id);
                     }
                     return elements;
@@ -279,13 +277,10 @@ describe('Error Boundary Tests', () => {
 
                 const getAllElements = (element) => {
                     const elements = [];
-                    const walker = document.createTreeWalker(
-                        element,
-                        NodeFilter.SHOW_TEXT,
-                    );
+                    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
 
                     let currentNode;
-                    while (currentNode = walker.nextNode()) {
+                    while ((currentNode = walker.nextNode())) {
                         elements.push(currentNode.data);
                     }
                     return elements;
@@ -293,7 +288,7 @@ describe('Error Boundary Tests', () => {
 
                 return getAllElements(container);
             });
-        }
+        };
 
         // Helper function to verify expected order based on current state
         const verifyExpectedOrder = async (state) => {
@@ -320,9 +315,10 @@ describe('Error Boundary Tests', () => {
                     const hasChild1Error = order.includes('nested-child1-error-fallback');
                     if (hasChild1Error) {
                         // Find position where child1 error should be
-                        const child1ErrorIndex = order.findIndex(id =>
-                            id === 'nested-child1-error-fallback' &&
-                            order.indexOf(id) === order.findIndex(id2 => id2 === 'nested-child1-error-fallback')
+                        const child1ErrorIndex = order.findIndex(
+                            (id) =>
+                                id === 'nested-child1-error-fallback' &&
+                                order.indexOf(id) === order.findIndex((id2) => id2 === 'nested-child1-error-fallback'),
                         );
                         if (child1ErrorIndex !== -1) {
                             expectedOrder.push('nested-child1-error-fallback');
@@ -338,9 +334,7 @@ describe('Error Boundary Tests', () => {
                         expectedOrder.push('nested-nested-child1-success');
                     } else {
                         // Check for nested child 1 error
-                        const hasNestedChild1Error = order.some(id =>
-                            id === 'nested-nested-child1-error-fallback'
-                        );
+                        const hasNestedChild1Error = order.some((id) => id === 'nested-nested-child1-error-fallback');
                         if (hasNestedChild1Error && !state.child1 && state.child2) {
                             expectedOrder.push('nested-nested-child1-error-fallback');
                         }
@@ -350,16 +344,14 @@ describe('Error Boundary Tests', () => {
                         expectedOrder.push('nested-nested-child2-success');
                     } else {
                         // Check for nested child 2 error
-                        const hasNestedChild2Error = order.some(id =>
-                            id === 'nested-nested-child2-error-fallback'
-                        );
+                        const hasNestedChild2Error = order.some((id) => id === 'nested-nested-child2-error-fallback');
                         if (hasNestedChild2Error && !state.child1 && state.child2 && state.nestedChild1) {
                             expectedOrder.push('nested-nested-child2-error-fallback');
                         }
                     }
                 } else {
                     // Child 2 has error, check for error boundary
-                    const hasChild2Error = order.some(id => id === 'nested-child2-error-fallback');
+                    const hasChild2Error = order.some((id) => id === 'nested-child2-error-fallback');
                     if (hasChild2Error) {
                         expectedOrder.push('nested-child2-error-fallback');
                     }
@@ -370,7 +362,7 @@ describe('Error Boundary Tests', () => {
                     expectedOrder.push('nested-child3-success');
                 } else {
                     // Check if there's an error boundary for child 3
-                    const hasChild3Error = order.some(id => id === 'nested-child3-error-fallback');
+                    const hasChild3Error = order.some((id) => id === 'nested-child3-error-fallback');
                     if (hasChild3Error) {
                         expectedOrder.push('nested-child3-error-fallback');
                     }
@@ -378,26 +370,26 @@ describe('Error Boundary Tests', () => {
             }
 
             // Verify the order matches expected (allowing for multiple error boundaries)
-            const parentIndex = order.findIndex(id => id.includes('nested-parent'));
+            const parentIndex = order.findIndex((id) => id.includes('nested-parent'));
             expect(parentIndex).toBe(0); // Parent should always be first
 
             // Verify children appear after parent
-            const childIndices = order.map((id, index) =>
-                id.includes('nested-child') && !id.includes('nested-nested') ? index : -1
-            ).filter(index => index !== -1);
+            const childIndices = order
+                .map((id, index) => (id.includes('nested-child') && !id.includes('nested-nested') ? index : -1))
+                .filter((index) => index !== -1);
 
-            const nestedChildIndices = order.map((id, index) =>
-                id.includes('nested-nested-child') ? index : -1
-            ).filter(index => index !== -1);
+            const nestedChildIndices = order
+                .map((id, index) => (id.includes('nested-nested-child') ? index : -1))
+                .filter((index) => index !== -1);
 
             // All child indices should be greater than parent index
-            childIndices.forEach(index => {
+            childIndices.forEach((index) => {
                 expect(index).toBeGreaterThan(parentIndex);
             });
 
             // All nested child indices should be greater than their parent child index
-            nestedChildIndices.forEach(nestedIndex => {
-                const parentChildIndex = childIndices.find(childIndex => childIndex < nestedIndex);
+            nestedChildIndices.forEach((nestedIndex) => {
+                const parentChildIndex = childIndices.find((childIndex) => childIndex < nestedIndex);
                 if (parentChildIndex !== undefined) {
                     expect(nestedIndex).toBeGreaterThan(parentChildIndex);
                 }
@@ -433,7 +425,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -441,8 +433,8 @@ describe('Error Boundary Tests', () => {
                     'Nested child 2 rendered successfully',
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
-                    'Nested child 3 rendered successfully'
-                ])
+                    'Nested child 3 rendered successfully',
+                ]);
             });
 
             test('hides entire structure when parent is hidden maintaining order', async () => {
@@ -461,7 +453,7 @@ describe('Error Boundary Tests', () => {
                 expect(state.nestedChild2).toBe(false);
 
                 expect(await getElementOrder()).toEqual([]);
-                expect(await getElementsTextValues()).toEqual([])
+                expect(await getElementsTextValues()).toEqual([]);
             });
         });
 
@@ -482,7 +474,7 @@ describe('Error Boundary Tests', () => {
                 await verifyExpectedOrder(state);
 
                 expect(await getElementOrder()).toEqual(['nested-parent-error-fallback']);
-                expect(await getElementsTextValues()).toEqual(['Nested Parent Error: Nested parent error'])
+                expect(await getElementsTextValues()).toEqual(['Nested Parent Error: Nested parent error']);
             });
 
             test('parent error recovery restores entire structure with correct order', async () => {
@@ -509,7 +501,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -517,8 +509,8 @@ describe('Error Boundary Tests', () => {
                     'Nested child 2 rendered successfully',
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
-                    'Nested child 3 rendered successfully'
-                ])
+                    'Nested child 3 rendered successfully',
+                ]);
             });
         });
 
@@ -544,7 +536,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -552,8 +544,8 @@ describe('Error Boundary Tests', () => {
                     'Nested child 2 rendered successfully',
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
-                    'Nested child 3 rendered successfully'
-                ])
+                    'Nested child 3 rendered successfully',
+                ]);
             });
 
             test('child 2 error affects child 2 and its nested children maintaining order', async () => {
@@ -575,14 +567,14 @@ describe('Error Boundary Tests', () => {
                     'nested-parent-success',
                     'nested-child1-success',
                     'nested-child2-error-fallback',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
                     'Nested child 1 rendered successfully',
                     'Nested Child Error: Nested child error',
-                    'Nested child 3 rendered successfully'
-                ])
+                    'Nested child 3 rendered successfully',
+                ]);
             });
 
             test('child 3 error only affects child 3 maintaining order', async () => {
@@ -606,7 +598,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-error-fallback'
+                    'nested-child3-error-fallback',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -614,8 +606,8 @@ describe('Error Boundary Tests', () => {
                     'Nested child 2 rendered successfully',
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
-                    'Nested Child Error: Nested child error'
-                ])
+                    'Nested Child Error: Nested child error',
+                ]);
             });
         });
 
@@ -641,7 +633,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-error-fallback',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -650,7 +642,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Child Error: Nested child error',
                     'Nested Nested child 2 rendered successfully',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
 
             test('nested child 2 error only affects nested child 2 maintaining order', async () => {
@@ -674,7 +666,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-error-fallback',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -683,7 +675,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Child Error: Nested child error',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
         });
 
@@ -691,9 +683,7 @@ describe('Error Boundary Tests', () => {
             test('multiple child errors create multiple error boundaries maintaining order', async () => {
                 await page.click('#trigger-nested-child1-error-btn');
                 await page.click('#trigger-nested-child3-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 2
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 2);
 
                 const state = await getComponentState();
                 expect(state.parent).toBe(true);
@@ -712,7 +702,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-error-fallback'
+                    'nested-child3-error-fallback',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -720,8 +710,8 @@ describe('Error Boundary Tests', () => {
                     'Nested child 2 rendered successfully',
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
-                    'Nested Child Error: Nested child error'
-                ])
+                    'Nested Child Error: Nested child error',
+                ]);
             });
 
             test('child 2 error with nested child errors maintains order', async () => {
@@ -747,23 +737,21 @@ describe('Error Boundary Tests', () => {
                     'nested-parent-success',
                     'nested-child1-success',
                     'nested-child2-error-fallback',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
                     'Nested child 1 rendered successfully',
                     'Nested Child Error: Nested child error',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
 
             test('all children errors simultaneously maintaining order', async () => {
                 await page.click('#trigger-nested-child1-error-btn');
                 await page.click('#trigger-nested-child2-error-btn');
                 await page.click('#trigger-nested-child3-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 3
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 3);
 
                 const state = await getComponentState();
                 expect(state.parent).toBe(true);
@@ -780,22 +768,20 @@ describe('Error Boundary Tests', () => {
                     'nested-parent-success',
                     'nested-child1-error-fallback',
                     'nested-child2-error-fallback',
-                    'nested-child3-error-fallback'
+                    'nested-child3-error-fallback',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
                     'Nested Child Error: Nested child error',
                     'Nested Child Error: Nested child error',
-                    'Nested Child Error: Nested child error'
-                ])
+                    'Nested Child Error: Nested child error',
+                ]);
             });
 
             test('both nested children errors simultaneously maintaining order', async () => {
                 await page.click('#trigger-nested-nested-child1-error-btn');
                 await page.click('#trigger-nested-nested-child2-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 2
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 2);
 
                 const state = await getComponentState();
                 expect(state.parent).toBe(true);
@@ -814,7 +800,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-error-fallback',
                     'nested-nested-child2-error-fallback',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -823,7 +809,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Child Error: Nested child error',
                     'Nested Child Error: Nested child error',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
         });
 
@@ -831,9 +817,7 @@ describe('Error Boundary Tests', () => {
             test('sequential child errors accumulate maintaining order', async () => {
                 // Trigger errors one by one
                 await page.click('#trigger-nested-child1-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 1
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 1);
 
                 expect(await getElementOrder()).toEqual([
                     'nested-parent-success',
@@ -841,8 +825,8 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
-                ])
+                    'nested-child3-success',
+                ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
                     'Nested Child Error: Nested child error',
@@ -850,30 +834,26 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
 
                 await page.click('#trigger-nested-child2-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 2
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 2);
 
                 expect(await getElementOrder()).toEqual([
                     'nested-parent-success',
                     'nested-child1-error-fallback',
                     'nested-child2-error-fallback',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
                     'Nested Child Error: Nested child error',
                     'Nested Child Error: Nested child error',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
 
                 await page.click('#trigger-nested-child3-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 3
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 3);
 
                 const state = await getComponentState();
                 expect(state.childErrors).toBe(3);
@@ -885,21 +865,19 @@ describe('Error Boundary Tests', () => {
                     'nested-parent-success',
                     'nested-child1-error-fallback',
                     'nested-child2-error-fallback',
-                    'nested-child3-error-fallback'
+                    'nested-child3-error-fallback',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
                     'Nested Child Error: Nested child error',
                     'Nested Child Error: Nested child error',
                     'Nested Child Error: Nested child error',
-                ])
+                ]);
             });
 
             test('sequential nested child errors accumulate maintaining order', async () => {
                 await page.click('#trigger-nested-nested-child1-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 1
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 1);
 
                 expect(await getElementOrder()).toEqual([
                     'nested-parent-success',
@@ -907,7 +885,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-error-fallback',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -916,12 +894,10 @@ describe('Error Boundary Tests', () => {
                     'Nested Child Error: Nested child error',
                     'Nested Nested child 2 rendered successfully',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
 
                 await page.click('#trigger-nested-nested-child2-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 2
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 2);
 
                 const state = await getComponentState();
                 expect(state.childErrors).toBe(2);
@@ -937,7 +913,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-error-fallback',
                     'nested-nested-child2-error-fallback',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -946,7 +922,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Child Error: Nested child error',
                     'Nested Child Error: Nested child error',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
         });
 
@@ -954,9 +930,7 @@ describe('Error Boundary Tests', () => {
             test('child 1 error recovery restores only child 1 maintaining order', async () => {
                 await page.click('#trigger-nested-child1-error-btn');
                 await page.click('#trigger-nested-child3-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 2
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 2);
 
                 await page.click('#resolve-nested-child1-error-btn');
                 await page.waitForSelector('#nested-child1-success');
@@ -974,7 +948,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-error-fallback'
+                    'nested-child3-error-fallback',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -983,7 +957,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
                     'Nested Child Error: Nested child error',
-                ])
+                ]);
             });
 
             test('child 2 error recovery restores child 2 and nested children maintaining order', async () => {
@@ -1007,7 +981,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1016,15 +990,13 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
 
             test('nested child error recovery restores only that nested child maintaining order', async () => {
                 await page.click('#trigger-nested-nested-child1-error-btn');
                 await page.click('#trigger-nested-nested-child2-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 2
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 2);
 
                 await page.click('#resolve-nested-nested-child1-error-btn');
                 await page.waitForSelector('#nested-nested-child1-success');
@@ -1042,7 +1014,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-error-fallback',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1051,7 +1023,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Child Error: Nested child error',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
         });
 
@@ -1061,9 +1033,7 @@ describe('Error Boundary Tests', () => {
                 await page.click('#trigger-nested-child1-error-btn');
                 await page.click('#trigger-nested-child2-error-btn');
                 await page.click('#trigger-nested-child3-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 3
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 3);
 
                 // Recover one by one
                 await page.click('#resolve-nested-child1-error-btn');
@@ -1077,14 +1047,14 @@ describe('Error Boundary Tests', () => {
                     'nested-parent-success',
                     'nested-child1-success',
                     'nested-child2-error-fallback',
-                    'nested-child3-error-fallback'
+                    'nested-child3-error-fallback',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
                     'Nested child 1 rendered successfully',
                     'Nested Child Error: Nested child error',
                     'Nested Child Error: Nested child error',
-                ])
+                ]);
 
                 await page.click('#resolve-nested-child2-error-btn');
                 await page.waitForSelector('#nested-child2-success');
@@ -1101,7 +1071,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-error-fallback'
+                    'nested-child3-error-fallback',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1110,7 +1080,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
                     'Nested Child Error: Nested child error',
-                ])
+                ]);
 
                 await page.click('#resolve-nested-child3-error-btn');
                 await page.waitForSelector('#nested-child3-success');
@@ -1125,7 +1095,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1134,7 +1104,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
 
             test('reverse order recovery of multiple child errors maintaining order', async () => {
@@ -1142,9 +1112,7 @@ describe('Error Boundary Tests', () => {
                 await page.click('#trigger-nested-child1-error-btn');
                 await page.click('#trigger-nested-child2-error-btn');
                 await page.click('#trigger-nested-child3-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 3
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 3);
 
                 // Recover in reverse order
                 await page.click('#resolve-nested-child3-error-btn');
@@ -1158,14 +1126,14 @@ describe('Error Boundary Tests', () => {
                     'nested-parent-success',
                     'nested-child1-error-fallback',
                     'nested-child2-error-fallback',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
                     'Nested Child Error: Nested child error',
                     'Nested Child Error: Nested child error',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
 
                 await page.click('#resolve-nested-child2-error-btn');
                 await page.waitForSelector('#nested-child2-success');
@@ -1180,7 +1148,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1189,7 +1157,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
 
                 await page.click('#resolve-nested-child1-error-btn');
                 await page.waitForSelector('#nested-child1-success');
@@ -1204,7 +1172,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1213,7 +1181,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
         });
 
@@ -1221,19 +1189,19 @@ describe('Error Boundary Tests', () => {
             test('error-recovery-error sequence on same component maintaining order', async () => {
                 // Error -> Recovery -> Error again
                 await page.click('#trigger-nested-child1-error-btn');
-                await page.waitForSelector('#nested-child1-error-fallback')
+                await page.waitForSelector('#nested-child1-error-fallback');
 
                 expect((await getElementOrder())[1]).toBe('nested-child1-error-fallback');
-                expect((await getElementsTextValues())[1]).toEqual('Nested Child Error: Nested child error')
+                expect((await getElementsTextValues())[1]).toEqual('Nested Child Error: Nested child error');
 
                 await page.click('#resolve-nested-child1-error-btn');
                 await page.waitForSelector('#nested-child1-success');
 
                 expect((await getElementOrder())[1]).toBe('nested-child1-success');
-                expect((await getElementsTextValues())[1]).toEqual('Nested child 1 rendered successfully')
+                expect((await getElementsTextValues())[1]).toEqual('Nested child 1 rendered successfully');
 
                 await page.click('#trigger-nested-child1-error-btn');
-                await page.waitForSelector('#nested-child1-error-fallback')
+                await page.waitForSelector('#nested-child1-error-fallback');
 
                 const state = await getComponentState();
                 expect(state.child1).toBe(false);
@@ -1241,16 +1209,14 @@ describe('Error Boundary Tests', () => {
 
                 await verifyExpectedOrder(state);
                 expect((await getElementOrder())[1]).toBe('nested-child1-error-fallback');
-                expect((await getElementsTextValues())[1]).toEqual('Nested Child Error: Nested child error')
+                expect((await getElementsTextValues())[1]).toEqual('Nested Child Error: Nested child error');
             });
 
             test('cascading error recovery with parent override maintaining order', async () => {
                 // Trigger child errors first
                 await page.click('#trigger-nested-child1-error-btn');
                 await page.click('#trigger-nested-child2-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 2
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 2);
 
                 // Trigger parent error (should override all child errors)
                 await page.click('#trigger-nested-parent-error-btn');
@@ -1262,7 +1228,7 @@ describe('Error Boundary Tests', () => {
 
                 await verifyExpectedOrder(state);
                 expect(await getElementOrder()).toEqual(['nested-parent-error-fallback']);
-                expect(await getElementsTextValues()).toEqual(['Nested Parent Error: Nested parent error'])
+                expect(await getElementsTextValues()).toEqual(['Nested Parent Error: Nested parent error']);
 
                 // Resolve parent error (should restore all children)
                 await page.click('#resolve-parent-error-btn');
@@ -1279,17 +1245,17 @@ describe('Error Boundary Tests', () => {
                     'nested-parent-success',
                     'nested-child1-error-fallback',
                     'nested-child2-error-fallback',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
                     'Nested Child Error: Nested child error',
                     'Nested Child Error: Nested child error',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
 
-                await page.click('#resolve-nested-child2-error-btn')
-                await page.waitForSelector('#nested-child2-success')
+                await page.click('#resolve-nested-child2-error-btn');
+                await page.waitForSelector('#nested-child2-success');
                 await verifyExpectedOrder(state);
                 expect(await getElementOrder()).toEqual([
                     'nested-parent-success',
@@ -1297,7 +1263,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1306,7 +1272,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
 
             test('mixed level error triggering and recovery maintaining order', async () => {
@@ -1314,11 +1280,9 @@ describe('Error Boundary Tests', () => {
                 await page.click('#trigger-nested-child1-error-btn');
                 await page.click('#trigger-nested-nested-child1-error-btn');
                 await page.click('#trigger-nested-nested-child2-error-btn');
-                await page.waitForFunction(() =>
-                    document.querySelectorAll('.child-error').length === 3
-                );
+                await page.waitForFunction(() => document.querySelectorAll('.child-error').length === 3);
 
-                await page.click('#trigger-nested-nested-child2-error-btn')
+                await page.click('#trigger-nested-nested-child2-error-btn');
 
                 // Resolve child 1 (should not affect nested children)
                 await page.click('#resolve-nested-child1-error-btn');
@@ -1337,7 +1301,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-error-fallback',
                     'nested-nested-child2-error-fallback',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1346,7 +1310,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Child Error: Nested child error',
                     'Nested Child Error: Nested child error',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
 
                 // Resolve nested children one by one
                 await page.click('#resolve-nested-nested-child1-error-btn');
@@ -1364,7 +1328,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-error-fallback',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1373,7 +1337,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Child Error: Nested child error',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
 
                 await page.click('#resolve-nested-nested-child2-error-btn');
                 await page.waitForSelector('#nested-nested-child2-success');
@@ -1390,7 +1354,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1399,7 +1363,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
         });
 
@@ -1412,7 +1376,7 @@ describe('Error Boundary Tests', () => {
                 await page.click('#trigger-nested-child2-error-btn');
                 await page.click('#trigger-nested-child3-error-btn');
                 await page.click('#trigger-nested-parent-error-btn');
-                await page.waitForSelector('#nested-parent-error-fallback')
+                await page.waitForSelector('#nested-parent-error-fallback');
 
                 // Resolve all at once
                 await page.click('#resolve-nested-errors-btn');
@@ -1434,7 +1398,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1443,7 +1407,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
 
             test('bulk resolution after parent error maintaining order', async () => {
@@ -1471,7 +1435,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1480,7 +1444,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Nested child 2 rendered successfully',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
         });
 
@@ -1518,7 +1482,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-error-fallback',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
                 expect(await getElementsTextValues()).toEqual([
                     'Nested parent rendered successfully',
@@ -1527,7 +1491,7 @@ describe('Error Boundary Tests', () => {
                     'Nested Nested child 1 rendered successfully',
                     'Nested Child Error: Nested child error',
                     'Nested child 3 rendered successfully',
-                ])
+                ]);
             });
 
             test('resolve errors while parent is hidden maintaining order', async () => {
@@ -1556,7 +1520,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
             });
         });
@@ -1589,7 +1553,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
             });
 
@@ -1599,7 +1563,7 @@ describe('Error Boundary Tests', () => {
                     '#trigger-nested-child2-error-btn',
                     '#trigger-nested-child3-error-btn',
                     '#trigger-nested-nested-child1-error-btn',
-                    '#trigger-nested-nested-child2-error-btn'
+                    '#trigger-nested-nested-child2-error-btn',
                 ];
 
                 // Trigger all errors
@@ -1607,9 +1571,9 @@ describe('Error Boundary Tests', () => {
                     await page.click(button);
                 }
 
-                await page.waitForSelector('#nested-child1-error-fallback')
-                await page.waitForSelector('#nested-child2-error-fallback')
-                await page.waitForSelector('#nested-child3-error-fallback')
+                await page.waitForSelector('#nested-child1-error-fallback');
+                await page.waitForSelector('#nested-child2-error-fallback');
+                await page.waitForSelector('#nested-child3-error-fallback');
 
                 // Verify maximum error state
                 let state = await getComponentState();
@@ -1625,9 +1589,9 @@ describe('Error Boundary Tests', () => {
                 // Bulk resolve
                 await page.click('#resolve-nested-errors-btn');
                 await page.waitForSelector('#nested-parent-success');
-                await page.waitForSelector('#nested-child1-success')
-                await page.waitForSelector('#nested-child2-success')
-                await page.waitForSelector('#nested-child3-success')
+                await page.waitForSelector('#nested-child1-success');
+                await page.waitForSelector('#nested-child2-success');
+                await page.waitForSelector('#nested-child3-success');
 
                 state = await getComponentState();
                 expect(state.parent).toBe(true);
@@ -1646,7 +1610,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
             });
         });
@@ -1655,7 +1619,7 @@ describe('Error Boundary Tests', () => {
             test('error boundaries are properly isolated maintaining order', async () => {
                 // Trigger child 1 error
                 await page.click('#trigger-nested-child1-error-btn');
-                await page.waitForSelector('#nested-child1-error-fallback')
+                await page.waitForSelector('#nested-child1-error-fallback');
 
                 // Verify other components are unaffected
                 const state = await getComponentState();
@@ -1668,7 +1632,7 @@ describe('Error Boundary Tests', () => {
                 await verifyExpectedOrder(state);
 
                 // Verify error boundary content
-                const errorText = await page.$eval('#nested-child1-error-fallback', el => el.textContent);
+                const errorText = await page.$eval('#nested-child1-error-fallback', (el) => el.textContent);
                 expect(errorText).toBe('Nested Child Error: Nested child error');
 
                 const order = await getElementOrder();
@@ -1678,7 +1642,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-success',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
             });
 
@@ -1705,7 +1669,7 @@ describe('Error Boundary Tests', () => {
                     'nested-child2-success',
                     'nested-nested-child1-error-fallback',
                     'nested-nested-child2-success',
-                    'nested-child3-success'
+                    'nested-child3-success',
                 ]);
             });
         });
@@ -1717,8 +1681,9 @@ describe('Error Boundary Tests', () => {
             await page.click('#trigger-recovery-error-btn');
             await page.waitForSelector('#recovery-error-fallback');
 
-            expect(await page.$eval('#recovery-error-fallback', el => el.textContent))
-                .toBe('Recovery Error: Recovery attempt 1 (Attempt: 0)');
+            expect(await page.$eval('#recovery-error-fallback', (el) => el.textContent)).toBe(
+                'Recovery Error: Recovery attempt 1 (Attempt: 0)',
+            );
 
             // Attempt recovery (should still fail)
             await page.click('#attempt-recovery-btn');
@@ -1733,8 +1698,9 @@ describe('Error Boundary Tests', () => {
             await page.waitForSelector('#recovery-success-component');
 
             expect(await page.$('#recovery-success-component')).toBeTruthy();
-            expect(await page.$eval('#recovery-success-component', el => el.textContent))
-                .toBe('Recovery successful after 3 attempts');
+            expect(await page.$eval('#recovery-success-component', (el) => el.textContent)).toBe(
+                'Recovery successful after 3 attempts',
+            );
         });
 
         test('resets recovery state', async () => {
@@ -1745,8 +1711,9 @@ describe('Error Boundary Tests', () => {
             await page.waitForSelector('#recovery-success-component');
 
             expect(await page.$('#recovery-success-component')).toBeTruthy();
-            expect(await page.$eval('#recovery-success-component', el => el.textContent))
-                .toBe('Recovery successful after 0 attempts');
+            expect(await page.$eval('#recovery-success-component', (el) => el.textContent)).toBe(
+                'Recovery successful after 0 attempts',
+            );
         });
     });
 
@@ -1814,15 +1781,15 @@ describe('Error Boundary Tests', () => {
             await page.click('#trigger-deep-error-level-1-btn');
             await page.waitForSelector('#e-root-error-boundary');
 
-
             // Since level 1 has no error boundary, the error should propagate up to root error boundary
             expect(await page.$('#deep-level-1')).toBeNull();
             expect(await page.$('#deep-level-2')).toBeNull();
             expect(await page.$('#deep-level-3')).toBeNull();
-            expect(await page.$eval('#e-root-error-boundary', (e) => e.textContent))
-                .toBe('Error occured during app rendering:Error: Deep nested error at level 1')
+            expect(await page.$eval('#e-root-error-boundary', (e) => e.textContent)).toBe(
+                'Error occured during app rendering:Error: Deep nested error at level 1',
+            );
 
-            await page.reload()
+            await page.reload();
         });
     });
 

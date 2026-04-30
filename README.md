@@ -14,7 +14,7 @@ No need to set up webpack, esbuild or any other js build tool. Just put a `<scri
 
 No additional concepts to learn. No additional syntax to learn.
 
-__E__ is just a tiny wrapper adding reactivity to browser API and making it declarative rather than imperative.
+**E** is just a tiny wrapper adding reactivity to browser API and making it declarative rather than imperative.
 
 ### Tiny
 
@@ -45,7 +45,6 @@ I'll consider to implement some limited modularity.
 _API is quite unstable and subject to changes._
 
 ```js
-
 // wait for the custom event 'e:init', which is fired when lib code is loaded
 document.addEventListener('e:init', () => {
     // create a state using 'createState' function
@@ -53,39 +52,31 @@ document.addEventListener('e:init', () => {
         value: 1,
         arrOfValues: [1, 2, 3],
         nested: {
-            value: 'hello'
-        }
-    })
+            value: 'hello',
+        },
+    });
 
     // this snippet will be rendered as:
     //  <main class="app">
     //    <div>Hello, world!</div>
     //  </main>
-    const App = e('main', { class: 'app' }, [
-        e('div', 'Hello, world!')
-    ])
+    const App = e('main', { class: 'app' }, [e('div', 'Hello, world!')]);
 
     const App = e('main', { class: 'app' }, [
         // element type, [attributes], children
         // if you want to render just text as children, do it
         e('a', { href: 'https://neovim.io', rel: 'noopened noreferrer' }, 'link text'),
         // if you want to render one or several elements inside, pass the array of children
-        e('ul', [
-            e('li', 'one'),
-            e('li', 'two')
-        ]),
+        e('ul', [e('li', 'one'), e('li', 'two')]),
         // or render several text nodes inside an element
-        e('p', [
-            'one',
-            'two',
-        ]),
+        e('p', ['one', 'two']),
         // text could be rendered in this verbose way if you need to get a reference to a text node
-        e('textnode', { ref: r() }, 'text')
-    ])
+        e('textnode', { ref: r() }, 'text'),
+    ]);
 
     // render app in to a container
     renderApp(Rendering, document.getElementById('container'));
-})
+});
 ```
 
 ### State
@@ -174,10 +165,10 @@ Cool part is that changes are tracked precisely, means nesting does not affect t
 
 Reactivity is acheived using wrapping element to a function call (it's pure JavaScript, do you still remember that)?
 
-To tell __E__ that you want the element to be "bond" to the state value, is to wrap it to a function call:
+To tell **E** that you want the element to be "bond" to the state value, is to wrap it to a function call:
 
 ```js
-const state = createState({ value: 0, isActive: false })
+const state = createState({ value: 0, isActive: false });
 
 /* ... */
 
@@ -185,11 +176,11 @@ e('div', [
     // this would render and remove the whole element, based on 'state.isActive' value
     // use any falsy value to return nothing: false, undefined, null, 0, ''
     // if you want to render that values, stringify them explicitely
-    () => state.isActive ? e('p', 'Hello') : undefined,
+    () => (state.isActive ? e('p', 'Hello') : undefined),
     // this would rerender only content of <p/> element when 'state.value' is changed
     e('p', () => `Counter value: ${value}`),
     // these buttons mutate the state and 'cause corresponding rerenders
-    e('button', { onclick: () => state.isActive = !state.isActive }, 'Toggle element'),
+    e('button', { onclick: () => (state.isActive = !state.isActive) }, 'Toggle element'),
     e('button', { onclick: () => state.counter++ }, 'Increment counter'),
 
     // Examples of misuse
@@ -198,102 +189,97 @@ e('div', [
     e('div', `Non-reactive value: ${state.value}`),
     // this element would be rendered or not, depending on an initial value, but won't be reactive
     state.isActive ? e('p', 'Hello') : undefined,
-])
+]);
 ```
 
-Basically, anything could be wrapped in to a function to become reactive, __besides event listeners__:
+Basically, anything could be wrapped in to a function to become reactive, **besides event listeners**:
 
 ```js
-
 const state = createState({
     value: 0,
     isActive: false,
-    items: [
-        { name: 'item' }
-    ]
-})
+    items: [{ name: 'item' }],
+});
 const refs = {
     valueDiv: r(), // 'r()' function stores the refeference to actual html or text element
-    text: r()
-}
+    text: r(),
+};
 
 e('div', [
     // type is reactive
-    e(() => state.isActive ? 'button' : 'span', 'Button'),
+    e(() => (state.isActive ? 'button' : 'span'), 'Button'),
     // whole attributes object is reactive
-    e('div', () => isActive ? { class: 'active', tabindex: 0 } : {}, 'Hello'),
+    e('div', () => (isActive ? { class: 'active', tabindex: 0 } : {}), 'Hello'),
     // separate attributes are reactive as well
     e('div', { class: () => `container ${state.isActive ? 'active' : ''}` }, 'Hello'),
     // element text is reactive
     e('div', () => `Value: ${state.value}`),
     // or children
-    e('div', () => items.map((item) => (
-        // don't forget to supply special 'key' attribute in arrays rendering
-        e('div', { key: item.name }, item.name)
-    ))),
+    e('div', () =>
+        items.map((item) =>
+            // don't forget to supply special 'key' attribute in arrays rendering
+            e('div', { key: item.name }, item.name),
+        ),
+    ),
     // store the reference to HTML element
     e('div', { ref: refs.valueDiv }, 'Div element'),
     // or to a text node
-    e('textnode', { ref: refs.text }, 'Text')
-])
-
+    e('textnode', { ref: refs.text }, 'Text'),
+]);
 ```
 
 ### Lifecycles
 
 ```js
-
 // create state
 const state = createState({
     showCounter: false,
-    counter: 0
-})
+    counter: 0,
+});
 
 // define some helper functions
 const showCounter = () => {
-    state.showCounter = true
-}
+    state.showCounter = true;
+};
 
 const hideCounter = () => {
-    state.showCounter = false
-}
+    state.showCounter = false;
+};
 
-
-const counterTimer = null
+const counterTimer = null;
 // subscribe to 'showCounter' field update
 // provided callback is called with new value, when node is updated
 state.subscribe('showCounter', (v) => {
-    if (v) counterTimer = window.setInterval(() => state.counter++,1000)
-    else clearInterval(counterTimer)
-})
+    if (v) counterTimer = window.setInterval(() => state.counter++, 1000);
+    else clearInterval(counterTimer);
+});
 state.subscribe('showCounter', (v) => {
-    if (!v) state.counter = 0
-})
+    if (!v) state.counter = 0;
+});
 
-const CounterComponent = () => {
-    
-}
+const CounterComponent = () => {};
 
 const App = e('div', [
     () => state.showCounter && e('div', () => `Counter: ${state.counter}`),
-    () => state.showCounter && e('div', [
-        // also, you can set mount and unmount hooks using '.with' method on a component
-        // the callback passed to it called when node is inserted in to dom
-        // and the function returned from callback is called on component unmount
-        // it works even on nested components
-        e('div', 'Nested child')
-            .with(() => {
+    () =>
+        state.showCounter &&
+        e('div', [
+            // also, you can set mount and unmount hooks using '.with' method on a component
+            // the callback passed to it called when node is inserted in to dom
+            // and the function returned from callback is called on component unmount
+            // it works even on nested components
+            e('div', 'Nested child').with(() => {
                 // this is called on mount
-                counterTimer = window.setInterval(() => state.counter++,1000)
+                counterTimer = window.setInterval(() => state.counter++, 1000);
                 return () => {
                     // this is called on unmount
-                    clearInterval(counterTimer)
-                }
-            })
-    ])
-])
+                    clearInterval(counterTimer);
+                };
+            }),
+        ]),
+]);
 
-renderApp(App, document.getElementById('app'))
+renderApp(App, document.getElementById('app'));
 ```
 
 ## Why
@@ -311,7 +297,7 @@ or which does have such, but less efficient and more heavy.
 But, essentially, for education purposes. I wonder if I'm cappable to do so.
 
 If I'll manage to make the first working release, I can say I've reached the target.
-If __E__ would be helpful to anyone, for educational purposes or to breath a bit of life to your static apps, I could not be happier.
+If **E** would be helpful to anyone, for educational purposes or to breath a bit of life to your static apps, I could not be happier.
 
 ## Not
 
@@ -319,13 +305,13 @@ Things this project doesn't have:
 
 - SSR  
    I consider adding integration with popular server-side libs, like: RoR, Laravel and other.
-   But the whole purpose of this library is to keep javascript scripting in control.
+  But the whole purpose of this library is to keep javascript scripting in control.
 
 - Modules  
    _Subject to change_
-   As it's non-build pure javascript library, it's designed to be plugged in to page right away.
-   JavaScript in browser does not support modules fully and it's not convenient to plug in each module by hand.
-   Some limited modularity would be a nice to have.
+  As it's non-build pure javascript library, it's designed to be plugged in to page right away.
+  JavaScript in browser does not support modules fully and it's not convenient to plug in each module by hand.
+  Some limited modularity would be a nice to have.
 
 # Name
 
