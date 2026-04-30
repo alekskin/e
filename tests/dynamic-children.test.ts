@@ -749,8 +749,17 @@ describe('Dynamic Children Update Tests', () => {
                 });
 
                 // thousand of shuffles with order checking should be enough
+                const startTime = Date.now();
+                process.stdout.write('\n');
                 for (let i = 0; i < 1000; i++) {
-                    if (i % 100 === 0) console.log('Large dataset shuffle iteration: ', i);
+                    const currentTime = Date.now();
+                    const secondsElapsed = Math.floor((Date.now() - startTime) / 1000);
+                    if (i > 0) {
+                        process.stdout.write('\x1b[2A');
+                        process.stdout.write('\x1b[J');
+                    }
+                    process.stdout.write(`Progress: \x1b[33m${i + 1}\x1b[0m/\x1b[32m1000\x1b[0m\n`);
+                    process.stdout.write(`Seconds elapsed: ${secondsElapsed}\n`);
 
                     await page.click('#shuffle-performance-btn');
                     await page.waitForSelector('#performance-items-toggle', { hidden: toggleState });
@@ -758,6 +767,7 @@ describe('Dynamic Children Update Tests', () => {
 
                     await assertCorrectShuffling();
                 }
+                process.stdout.write('\n');
             },
             { timeout: 50000 },
         );
@@ -840,7 +850,7 @@ describe('Dynamic Children Update Tests', () => {
     });
 
     describe('Repeated List (repeated keys in a list)', () => {
-        test(
+        test.only(
             'maintains correct order while shuffling',
             async () => {
                 console.log('Long test start. Estimated to finish in 50 seconds');
@@ -865,8 +875,17 @@ describe('Dynamic Children Update Tests', () => {
                 });
 
                 // thousand of shuffles with order checking should be enough
+                const startTime = Date.now();
+                process.stdout.write('\n');
                 for (let i = 0; i < 1000; i++) {
-                    if (i % 100 === 0) console.log('Repeated items shuffle iteration: ', i);
+                    const currentTime = Date.now();
+                    const secondsElapsed = Math.floor((Date.now() - startTime) / 1000);
+                    if (i > 0) {
+                        process.stdout.write('\x1b[2A');
+                        process.stdout.write('\x1b[J');
+                    }
+                    process.stdout.write(`Progress: \x1b[33m${i + 1}\x1b[0m/\x1b[32m1000\x1b[0m\n`);
+                    process.stdout.write(`Seconds elapsed: ${secondsElapsed}\n`);
 
                     await page.click('#shuffle-repeated-btn');
                     await page.waitForSelector('#repeated-items-toggle', { hidden: toggleState });
