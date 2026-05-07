@@ -167,7 +167,6 @@ function scheduleNextUpdate(binding) {
  * @param {string} [key] */
 function emit(type, symbol, key) {
     console.group('[EMIT]', type, symbol, key);
-    // TODO: add debounce
 
     if (type === 'get') {
         if (EVENTS_STATE.isCapturing) EVENTS_STATE.buffer.push({ key, symbol });
@@ -220,16 +219,7 @@ function createState(obj, parentSymbol, parentKey, parentCallbacks) {
     };
 
     if (Array.isArray(obj)) {
-        const wrappedArr = new ArrayWithNotify(
-            obj.map((item) => {
-                if (typeof item === 'object') {
-                    return createState(item);
-                }
-                return item;
-            }),
-            (newValue) => notifyUpdate(parentKey, parentSymbol, newValue),
-        );
-
+        const wrappedArr = new ArrayWithNotify(obj, (newValue) => notifyUpdate(parentKey, parentSymbol, newValue));
         return /** @type {vanilla.State<T>} */ (wrappedArr);
     }
 
@@ -285,7 +275,8 @@ function createState(obj, parentSymbol, parentKey, parentCallbacks) {
     return /** @type {T} */ (stateProxy);
 }
 
-/** @template T
+/** Computed values
+ * @template T
  * @param {() => T} fn
  * @returns {vanilla.Computed<T>} */
 function c(fn) {
@@ -537,6 +528,8 @@ const typeUpdateFunction = withErrorBoundary((descriptor) => {
     }
 
     // TODO: separate rendering
+    // Or better consider NOT evaluating attributes but rather take them from descriptor
+    // if ther were updated, that updated would be registered and eventually taken care of
     const attributesRaw = typeof component.attrs === 'function' ? component.attrs() : component.attrs;
     const attrs = { ...(attributesRaw || {}) };
     for (const attr in attrs) {
@@ -1606,7 +1599,7 @@ class ArrayWithNotify {
      * @param {(newValue: Array<T>) => void} notify
      */
     constructor(items = [], notify) {
-        this.arr = Array.isArray(items) ? items : [];
+        this.arr = Array.isArray(items) ? this._wrapItems(items) : [];
         this.notify = notify;
         this.__originalObject = this.arr;
 
