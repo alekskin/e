@@ -282,6 +282,27 @@ const App = e('div', [
 renderApp(App, document.getElementById('app'));
 ```
 
+## TypeScript
+
+`e.d.ts` declares the global API (`e`, `createState`, `c`, `r`, `errb`, `renderApp`) and its types (namespace `vanilla`).
+Reference it from your scripts to get type hints without any build step:
+
+```js
+/// <reference path="./e.d.ts" />
+```
+
+## Development
+
+Sources are in `src/` (TypeScript). `e.js` is the bundled build, committed so it can be used right away.
+
+```sh
+bun install
+bun run build        # src/ -> e.js (with debug logging)
+bun run build:prod   # src/ -> dist/e.min.js (minified, no logging)
+bun run typecheck    # tsc, strict
+bun run test         # build, then run the browser tests
+```
+
 ## Why
 
 To have something in between heavy React, Vue, Angular apps;

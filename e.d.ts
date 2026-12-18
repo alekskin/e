@@ -1,145 +1,116 @@
-declare namespace vanilla {
-    export type Styles = CSSStyleDeclaration | string;
-    export type AttrValue = string | number | boolean | EventListener | Styles | void;
-    type Falsy = string | number | boolean | null | void;
+// Public types of E.
+//
+// E is a zero-build library: put e.js on the page, and reference this file for type hints in your scripts:
+//   /// <reference path="./e.d.ts" />
+// or add it to `include` of your jsconfig.json / tsconfig.json.
 
-    type Ref<T extends Text | HTMLElement> = { ref: T | undefined };
+declare namespace vanilla {
+    /** A value, or a function computing it from state (reactive) */
+    type Reactive<T> = T | (() => T);
+
+    type Falsy = false | null | undefined | 0 | '';
+
+    /** Holds a DOM node of a rendered component; `undefined` while it's not rendered. See `r()` */
+    type Ref<T extends Text | HTMLElement = HTMLElement | Text> = { ref: T | undefined };
+
+    /** See `c()` */
     type Computed<T> = { value: T };
 
-    export interface State<T extends Object> extends Proxy<T> {
-        onUpdate?: (k: string, cb: (n: T[string | number]) => void) => void;
-        __originalObject?: T;
+    /** Reactive state: nested objects are reactive state too, arrays notify the object they belong to */
+    type State<T extends object> = {
+        [K in keyof T]: T[K] extends (...args: never[]) => unknown
+            ? T[K]
+            : T[K] extends readonly unknown[]
+              ? T[K]
+              : T[K] extends object
+                ? State<T[K]>
+                : T[K];
+    } & {
+        /** Calls `cb` with the new value whenever `field` is updated */
+        onUpdate<K extends keyof T & string>(field: K, cb: (value: T[K]) => void): void;
+    };
+
+    /** Value of a rendered attribute */
+    type AttrValue = string | number | boolean | null | undefined | EventListener | Partial<CSSStyleDeclaration> | Ref;
+
+    /**
+     * Element attributes, named as in HTML. Event listeners use the `on` prefix (`onclick`).
+     * Any value, except event listeners and `ref`, may be a function to make it reactive.
+     */
+    interface Attributes {
+        /** identifies an element among its siblings in reactive lists */
+        key?: Reactive<string | number>;
+        /** receives the DOM node, see `r()` */
+        ref?: Ref;
+        [name: string]: Reactive<AttrValue>;
     }
 
-    type State<T> = ObjState<T> | ArrState<T>;
+    /** Called when the element is inserted; may return a function called when it's removed */
+    type MountHook = () => void | (() => void);
+    type LifecycleHook = { value: MountHook | undefined };
 
-    interface SpecialAttributes {
-        key?: string | number | (() => string | number);
-        ref?: Ref<Text | HTMLElement>;
-    }
+    /** A function returning what to render: re-runs whenever the state it reads changes */
+    type DynamicComponent = () => DefinedComponent | string | Falsy;
 
-    type Attributes = Record<string, AttrValue> & SpecialAttributes;
+    /** Anything that can be rendered as a child */
+    type Component = string | DefinedComponent | DynamicComponent;
 
-    export interface TextComponent extends StaticComponent {
-        type: 'textnode';
-        attrs: SpecialAttributes;
-        children: string;
-    }
+    /** Children of an element: a list, or a single text */
+    type Children = Component[] | string;
 
-    export type OnUnmountHook = (() => void) | undefined;
-    export type OnMountHook = (() => void) | (() => OnMountHook) | undefined;
-    export type LifecycleHook = { value: OnMountHook };
-    export interface DefinedComponent {
-        type: StaticComponent['type'] | DynamicComponentBody['type'];
-        attrs: StaticComponent['attrs'] | DynamicComponentBody['attrs'];
-        children: StaticComponent['children'] | DynamicComponentBody['children'];
-
+    /** An element, created with `e()` */
+    interface DefinedComponent {
+        type: Reactive<string>;
+        attrs: Reactive<Attributes | Falsy> | undefined;
+        children: Reactive<Children | Falsy>;
         lifecycleHook: LifecycleHook;
-        with: (cb: OnMountHook) => void;
-    }
-    export type Component = string | DefinedComponent | (() => DefinedComponent) | (() => Falsy);
-
-    export type ErrorBoundaryComponent = (e: Error) => string | DefinedComponent | StaticComponent | Falsy;
-
-    export interface StaticComponent {
-        type: string;
-        attrs: Attributes;
-        children: Array<Component>;
-        errorBoundaryRendered?: boolean;
+        /** Sets the mount hook */
+        with(hook: MountHook): DefinedComponent;
     }
 
-    interface DynamicComponentBody {
-        type: () => string;
-        attrs: () => (Record<string, (() => AttrValue) | EventListener> & SpecialAttributes) | void;
-        children: () => Array<Component>;
-    }
-    export type DynamicComponent = DynamicComponentBody | (() => DynamicComponentBody);
+    /** Renders an error in place of a failed component, see `errb()` */
+    type ErrorBoundaryComponent = (error: unknown) => Component;
 
-    export type ParentDescriptor = ComponentDescriptor<
-        DefinedComponent | (() => DefinedComponent) | (() => Falsy),
-        StaticComponent,
-        HTMLElement
-    >;
+    /** Signature of `e()` */
+    interface CreateElement {
+        /** `e('br')` */
+        (type: Reactive<string>): DefinedComponent;
+        /** `e('div', { class: 'box' })`, `e('p', 'text')`, `e('ul', [e('li', 'one')])`, `e('p', () => text)` */
+        (
+            type: Reactive<string>,
+            attrsOrChildren: Attributes | Reactive<Children | Falsy> | DefinedComponent,
+        ): DefinedComponent;
+        /** `e('a', { href }, 'text')` */
+        (
+            type: Reactive<string>,
+            attrs: Reactive<Attributes | Falsy> | undefined,
+            children: Reactive<Children | Falsy> | Component,
+        ): DefinedComponent;
+    }
+}
 
-    export interface ComponentDescriptor<
-        C = Component,
-        R = TextComponent | StaticComponent | void,
-        N = HTMLElement | Text | undefined,
-    > {
-        id: string;
-        // dynamic - component can appear and disappear and require marker comment
-        type: 'dynamic' | 'static';
-        parent: ParentDescriptor;
-        node: N;
-        markerNode?: Comment;
-        component: C;
-        errorBoundaryComponent?: Component | ((e: Error) => string | DefinedComponent | StaticComponent | Falsy);
-        renderErrorBoundary?: (e: Error) => void;
-        rendered: R;
-        children: ComponentDescriptor[];
-        bindings: Binding[];
-        lifecycleHook: {
-            onMount?: OnMountHook;
-            onUnmount?: OnUnmountHook;
-        };
-    }
+/** Creates an element: `e(type)`, `e(type, attrs)`, `e(type, children)`, `e(type, attrs, children)` */
+declare var e: vanilla.CreateElement;
 
-    interface BaseBinding {
-        id: string;
-        symbol: Symbol;
-        key: string;
-        updateFunction: () => void;
-    }
-    interface ComponentBinding extends BaseBinding {
-        type: 'component';
-        descriptor: ComponentDescriptor;
-    }
-    interface TypeBinding extends BaseBinding {
-        type: 'type';
-        descriptor: ComponentDescriptor;
-    }
-    interface AttributesBinding extends BaseBinding {
-        type: 'attributes';
-        descriptor: ComponentDescriptor;
-    }
-    interface AttributeBinding extends BaseBinding {
-        type: 'attribute';
-        attributeName: string;
-        descriptor: ComponentDescriptor;
-    }
-    interface ChildrenBinding extends BaseBinding {
-        type: 'children';
-        descriptor: ComponentDescriptor;
-    }
-    interface ComputedValueBinding extends BaseBinding {
-        type: 'computed_value';
-    }
+/** Creates reactive state from an object */
+declare var createState: <T extends object>(obj: T) => vanilla.State<T>;
 
-    export type Binding =
-        | ComponentBinding
-        | TypeBinding
-        | AttributesBinding
-        | AttributeBinding
-        | ChildrenBinding
-        | ComputedValueBinding;
+/** Computed value: `value` is recalculated whenever the state read by `fn` changes */
+declare var c: <T>(fn: () => T) => vanilla.Computed<T>;
 
-    // DOM Updates
-    export interface RemoveElementOperation {
-        type: 'remove';
-        descriptorId: string;
-        fromIndex: number;
-    }
-    export interface MoveElementOperation {
-        type: 'move';
-        descriptorId: string;
-        fromIndex: number;
-        insertBefore: ComponentDescriptor | null;
-    }
-    export interface InsertElementOperation {
-        type: 'insert';
-        descriptorId: string;
-        toIndex: number;
-        insertBefore: ComponentDescriptor | null;
-    }
-    export type UpdateOperation = RemoveElementOperation | MoveElementOperation | InsertElementOperation;
+/** Creates a ref, to pass as the `ref` attribute */
+declare var r: <T extends HTMLElement | Text = HTMLElement>() => vanilla.Ref<T>;
+
+/** Error boundary: renders `recoverComponent(error)` when rendering or updating `component` throws */
+declare var errb: <C extends vanilla.DynamicComponent>(
+    component: C,
+    recoverComponent: vanilla.ErrorBoundaryComponent,
+) => C;
+
+/** Renders the app into `container` */
+declare var renderApp: (rootComponent: vanilla.Component, container: HTMLElement) => void;
+
+interface DocumentEventMap {
+    /** fired on `document` when e.js is loaded and its globals are ready */
+    'e:init': CustomEvent;
 }

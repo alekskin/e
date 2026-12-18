@@ -1044,7 +1044,12 @@
   }
 
   // src/index.ts
-  Object.assign(window, { e, errb, r, c, createState, renderApp });
+  window.e = e;
+  window.errb = errb;
+  window.r = r;
+  window.c = c;
+  window.createState = createState;
+  window.renderApp = renderApp;
   if (!document)
     throw new Error("No document");
   document.dispatchEvent(new CustomEvent("e:init"));
