@@ -2,13 +2,14 @@
     "name": "e",
     "private": true,
     "scripts": {
-        "server": "START_SERVER=true bun run ./tests/server.ts"
+        "build": "bun build src/index.ts --outfile e.js --format iife --target browser",
+        "typecheck": "tsc --noEmit -p .",
+        "test": "bun run build && bun test",
+        "server": "bun run build && START_SERVER=true bun run ./tests/server.ts"
     },
     "devDependencies": {
         "@types/bun": "latest",
-        "prettier": "^3.8.3"
-    },
-    "peerDependencies": {
+        "prettier": "^3.8.3",
         "typescript": "^5"
     },
     "dependencies": {
