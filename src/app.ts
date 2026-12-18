@@ -2,6 +2,7 @@ import type { Component, ComponentDescriptor } from './types';
 import { ERR_BOUNDARY_KEY, ROOT_DESCRIPTOR_ID } from './constants';
 import { e } from './h';
 import { render } from './render/render';
+import * as debug from './debug';
 
 const appErrorBoundary = (err: Error) => {
     return e('div', { id: 'e-root-error-boundary', style: { padding: '12px', border: '1px solid black' } }, [
@@ -24,5 +25,5 @@ export function renderApp(rootComponent: Component, container: HTMLElement) {
         node: container,
     } as ComponentDescriptor);
     (window as any).__DESCRIPTOR = descriptor;
-    console.log('descriptor', descriptor);
+    debug.log('descriptor', descriptor);
 }

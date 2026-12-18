@@ -16,7 +16,8 @@ import type {
 } from '../types';
 import { ERR_BOUNDARY_KEY, ROOT_DESCRIPTOR_ID } from '../constants';
 import { assert, generateRandomId } from '../utils';
-import { startCapture, stopCapture, UPDATES_STATE } from '../reactivity/tracking';
+import { startCapture, stopCapture } from '../reactivity/tracking';
+import { addBinding, getBindings, removeBinding } from '../reactivity/bindings';
 import { createElement, isComponent, isTextComponent } from './dom';
 import { renderErrorBoundary, withErrorBoundary } from './error-boundary';
 import {
@@ -26,23 +27,17 @@ import {
     componentUpdateFunction,
     typeUpdateFunction,
 } from '../update/updates';
+import * as debug from '../debug';
 
 export function unbindAndDelete(
     descriptor: ComponentDescriptor,
     options: { deleteMarker?: boolean; deleteComponentBinding?: boolean },
 ) {
-    console.log('Unbind and delete', descriptor, descriptor.parent);
+    debug.log('Unbind and delete', descriptor, descriptor.parent);
 
     descriptor.bindings.forEach((binding) => {
         if (!options.deleteComponentBinding && binding.type === 'component') return;
-
-        const stateUpdatesMap = UPDATES_STATE[binding.type].get(binding.symbol);
-        if (!stateUpdatesMap) return;
-
-        const propertyBindings = stateUpdatesMap[binding.key];
-        if (!propertyBindings) return;
-
-        stateUpdatesMap[binding.key] = propertyBindings.filter((b) => b.id !== binding.id);
+        removeBinding(binding);
     });
 
     descriptor.bindings = descriptor.bindings.filter((b) => !options.deleteComponentBinding && b.type === 'component');
@@ -150,8 +145,8 @@ export function evalAndBindUpdate<T>(
     type: UpdateType,
     arg0?: string | void,
 ): T {
-    console.log('[EVAL]', descriptor, type);
-    if (!descriptor) console.warn('absent descriptor', update, type, arg0);
+    debug.log('[EVAL]', descriptor, type);
+    if (!descriptor) debug.warn('absent descriptor', update, type, arg0);
     const buffer = startCapture();
 
     let err: Error | undefined;
@@ -173,9 +168,8 @@ export function evalAndBindUpdate<T>(
 
     for (const { key, symbol } of buffer) {
         // TODO: optimize deduplication
-        const symbolBindings = UPDATES_STATE[type].get(symbol);
-        if (symbolBindings) {
-            const propertyBindings = symbolBindings[key];
+        {
+            const propertyBindings = getBindings(type, symbol, key);
             if (propertyBindings) {
                 const bindingExist = Boolean(
                     propertyBindings.find(
@@ -186,7 +180,7 @@ export function evalAndBindUpdate<T>(
                     ),
                 );
                 if (bindingExist) {
-                    console.log('[EVAL]', 'Binding exist', type, key);
+                    debug.log('[EVAL]', 'Binding exist', type, key);
                     continue;
                 }
 
@@ -195,11 +189,11 @@ export function evalAndBindUpdate<T>(
                     // check if parent already bond to the same component update
                     // which makes child binding useless, and harmfull (memory leaks occur)
                     let d = descriptor;
-                    if (typeof d === 'undefined') console.log('[NOT FOUND] descriptor is undefined');
+                    if (typeof d === 'undefined') debug.log('[NOT FOUND] descriptor is undefined');
                     while (d && d.id !== ROOT_DESCRIPTOR_ID) {
                         for (const binding of propertyBindings) {
                             if (binding.id === d.id) {
-                                console.log('[EARLY EXIT]');
+                                debug.log('[EARLY EXIT]');
                                 if (err) throw err;
                                 return result;
                             }
@@ -282,18 +276,11 @@ export function evalAndBindUpdate<T>(
                 throw new Error(`Unknown binding type: ${type}`);
         }
 
-        console.log('[EVAL]', 'Binding created', binding);
+        debug.log('[EVAL]', 'Binding created', binding);
         assert(!!binding, 'Binding was not set');
         descriptor.bindings.push(binding);
 
-        if (!UPDATES_STATE[type].has(symbol)) {
-            UPDATES_STATE[type].set(symbol, {});
-        }
-        const state = UPDATES_STATE[type].get(symbol);
-        if (!(key in state)) {
-            state[key] = [];
-        }
-        state[key].push(binding);
+        addBinding(binding);
     }
 
     if (err) throw err;
@@ -329,14 +316,14 @@ export function render(
 
     const appendImmediately = options && options.appendImmediately !== undefined ? options.appendImmediately : true;
 
-    console.group('RENDER');
-    console.log('rendering', component, 'in', parent);
+    debug.group('RENDER');
+    debug.log('rendering', component, 'in', parent);
 
     withErrorBoundary((descriptor) => {
         let rendered: any = undefined;
 
         if (typeof component === 'function') {
-            console.log('its a function btw');
+            debug.log('its a function btw');
 
             // render regardless of function result
             // and before eval, because it could throw
@@ -349,15 +336,15 @@ export function render(
             const result: any = evalAndBindUpdate(descriptor, component as () => any, 'component');
 
             if (!isComponent(result)) {
-                console.log('its not a component');
-                console.groupEnd();
+                debug.log('its not a component');
+                debug.groupEnd();
                 rendered = undefined;
                 descriptor.rendered = undefined;
                 return descriptor;
             }
 
             if (typeof result === 'string' || (typeof result === 'object' && result.type === 'textnode')) {
-                console.log('its resulted as textnode', result);
+                debug.log('its resulted as textnode', result);
                 if (typeof component === 'object') {
                     rendered = result;
                 } else {
@@ -368,7 +355,7 @@ export function render(
                     };
                 }
             } else {
-                console.log('its resulted as component', result);
+                debug.log('its resulted as component', result);
                 rendered = {
                     type: result.type,
                     attrs: result.attrs || {},
@@ -380,7 +367,7 @@ export function render(
             typeof component === 'string' ||
             (typeof component === 'object' && (component as any).type === 'textnode')
         ) {
-            console.log('its a string', component);
+            debug.log('its a string', component);
             if (typeof component === 'object') {
                 rendered = component;
             } else {
@@ -397,19 +384,19 @@ export function render(
                 children: component.children,
             };
             descriptor.lifecycleHook.onMount = component.lifecycleHook.value;
-            console.log('component rendered', rendered);
+            debug.log('component rendered', rendered);
         }
 
         if (typeof rendered.type === 'function') {
-            console.log('eval type');
+            debug.log('eval type');
             rendered.type = evalAndBindUpdate(descriptor, rendered.type, 'type');
         }
         if (typeof rendered.attrs === 'function') {
-            console.log('eval attrs');
+            debug.log('eval attrs');
             rendered.attrs = evalAndBindUpdate(descriptor, rendered.attrs, 'attributes') || {};
         }
         if (typeof rendered.children === 'function') {
-            console.log('eval children');
+            debug.log('eval children');
             rendered.children = evalAndBindUpdate(descriptor, rendered.children, 'children') || [];
         }
 
@@ -440,7 +427,7 @@ export function render(
             if (typeof descriptor.rendered.children === 'string') {
                 descriptor.rendered.children = [descriptor.rendered.children];
             }
-            console.log('rendering children', descriptor.rendered.children);
+            debug.log('rendering children', descriptor.rendered.children);
             assert(
                 Array.isArray(descriptor.rendered.children),
                 `Children of ${descriptor.rendered.type} should be an array`,
@@ -461,6 +448,6 @@ export function render(
         }
     })(descriptor);
 
-    console.groupEnd();
+    debug.groupEnd();
     return descriptor;
 }

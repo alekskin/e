@@ -3,6 +3,7 @@ import { ROOT_DESCRIPTOR_ID } from '../constants';
 import { assert } from '../utils';
 import { createElement, isComponent } from './dom';
 import { render } from './render';
+import * as debug from '../debug';
 
 export function withErrorBoundary<A extends any[]>(
     fn: (d: ComponentDescriptor, ...args: A) => any,
@@ -12,9 +13,9 @@ export function withErrorBoundary<A extends any[]>(
             fn(descriptor, ...args);
         } catch (err) {
             // highly likely group won't be closed otherwise
-            console.groupEnd();
-            console.error('error caught', err);
-            console.log('Error boundary?', descriptor.renderErrorBoundary);
+            debug.groupEnd();
+            debug.error('error caught', err);
+            debug.log('Error boundary?', descriptor.renderErrorBoundary);
             if (descriptor.renderErrorBoundary) {
                 descriptor.renderErrorBoundary(err);
             } else {
@@ -25,14 +26,14 @@ export function withErrorBoundary<A extends any[]>(
 }
 
 export function renderErrorBoundary(descriptor: ComponentDescriptor, err: Error) {
-    console.group('Render error boundary');
-    console.log('descriptor', descriptor, err);
+    debug.group('Render error boundary');
+    debug.log('descriptor', descriptor, err);
     assert(!!descriptor.errorBoundaryComponent, 'Cannot render absent error boundary');
     assert(typeof descriptor.errorBoundaryComponent === 'function', 'Cannot render absent error boundary');
 
     if (descriptor.parent.node.contains(descriptor.node)) {
         descriptor.parent.node.removeChild(descriptor.node);
-        console.log('removing child', descriptor.parent.node, descriptor.node);
+        debug.log('removing child', descriptor.parent.node, descriptor.node);
     }
 
     descriptor.node = undefined;
@@ -49,30 +50,30 @@ export function renderErrorBoundary(descriptor: ComponentDescriptor, err: Error)
 }
 
 const renderUnbinded = withErrorBoundary((descriptor: ComponentDescriptor, component?: any) => {
-    console.group('Unbinded component', descriptor);
+    debug.group('Unbinded component', descriptor);
     if (component) descriptor.component = component;
     let rendered: any = undefined;
 
     if (typeof descriptor.component === 'function') {
-        console.log('its a function btw');
+        debug.log('its a function btw');
 
         const result = descriptor.component();
 
         if (!isComponent(result)) {
-            console.log('its not a component');
-            console.groupEnd();
+            debug.log('its not a component');
+            debug.groupEnd();
             return { rendered: undefined, node: undefined };
         }
 
         if (typeof result === 'string') {
-            console.log('its resulted as textnode', result);
+            debug.log('its resulted as textnode', result);
             rendered = {
                 type: 'textnode',
                 attrs: {},
                 children: result,
             } as TextComponent;
         } else {
-            console.log('its resulted as component', result);
+            debug.log('its resulted as component', result);
             rendered = {
                 type: result.type,
                 attrs: result.attrs || {},
@@ -80,7 +81,7 @@ const renderUnbinded = withErrorBoundary((descriptor: ComponentDescriptor, compo
             };
         }
     } else if (typeof descriptor.component === 'string') {
-        console.log('its a string', descriptor.component);
+        debug.log('its a string', descriptor.component);
         rendered = {
             type: 'textnode',
             attrs: {},
@@ -92,19 +93,19 @@ const renderUnbinded = withErrorBoundary((descriptor: ComponentDescriptor, compo
             attrs: descriptor.component.attrs || {},
             children: descriptor.component.children,
         };
-        console.log('component rendered', rendered);
+        debug.log('component rendered', rendered);
     }
 
     if (typeof rendered.type === 'function') {
-        console.log('eval type');
+        debug.log('eval type');
         rendered.type = rendered.type();
     }
     if (typeof rendered.attrs === 'function') {
-        console.log('eval attrs');
+        debug.log('eval attrs');
         rendered.attrs = rendered.attrs();
     }
     if (typeof rendered.children === 'function') {
-        console.log('eval children');
+        debug.log('eval children');
         rendered.children = rendered.children();
     }
 
@@ -136,7 +137,7 @@ const renderUnbinded = withErrorBoundary((descriptor: ComponentDescriptor, compo
         if (typeof rendered.children === 'string') {
             rendered.children = [rendered.children];
         }
-        console.log(
+        debug.log(
             'rendering children',
             rendered.children.map((x) => x),
             descriptor.children.map((x) => x),
@@ -164,18 +165,18 @@ const renderUnbinded = withErrorBoundary((descriptor: ComponentDescriptor, compo
     }
     descriptor.rendered = rendered as TextComponent | StaticComponent;
 
-    console.log('about to insert', descriptor.id, descriptor.node, descriptor.markerNode);
+    debug.log('about to insert', descriptor.id, descriptor.node, descriptor.markerNode);
     if (descriptor.markerNode) {
         descriptor.parent.node.insertBefore(descriptor.node, descriptor.markerNode);
     } else {
         descriptor.parent.node.appendChild(descriptor.node);
     }
 
-    console.groupEnd();
+    debug.groupEnd();
 });
 
 export function recoverComponent(descriptor: ComponentDescriptor) {
-    console.group('[RECOVER]', descriptor.id);
+    debug.group('[RECOVER]', descriptor.id);
     assert(descriptor.rendered && descriptor.rendered.errorBoundaryRendered, 'Cannot recover actual component');
 
     // check the parent
@@ -183,7 +184,7 @@ export function recoverComponent(descriptor: ComponentDescriptor) {
     if (hasParentCaughtError(descriptor)) return;
 
     if (document.body.contains(descriptor.node)) {
-        console.log('Removing error boundary component');
+        debug.log('Removing error boundary component');
         descriptor.node.parentNode.removeChild(descriptor.node);
     }
 
@@ -191,7 +192,7 @@ export function recoverComponent(descriptor: ComponentDescriptor) {
     descriptor.rendered = undefined;
     renderUnbinded(descriptor);
 
-    console.groupEnd();
+    debug.groupEnd();
 }
 
 export function hasParentCaughtError(descriptor: ComponentDescriptor): boolean {
@@ -206,29 +207,29 @@ export function hasParentCaughtError(descriptor: ComponentDescriptor): boolean {
 type RenderResult = { rendered?: StaticComponent; node?: HTMLElement };
 
 function renderUnbindedComponent(component: any, parentNode: HTMLElement, marker?: Comment | void): RenderResult {
-    console.group('Unbinded component');
+    debug.group('Unbinded component');
     let rendered: any = undefined;
 
     if (typeof component === 'function') {
-        console.log('its a function btw');
+        debug.log('its a function btw');
 
         const result = component();
 
         if (!isComponent(result)) {
-            console.log('its not a component');
-            console.groupEnd();
+            debug.log('its not a component');
+            debug.groupEnd();
             return { rendered: undefined, node: undefined };
         }
 
         if (typeof result === 'string') {
-            console.log('its resulted as textnode', result);
+            debug.log('its resulted as textnode', result);
             rendered = {
                 type: 'textnode',
                 attrs: {},
                 children: result,
             } as TextComponent;
         } else {
-            console.log('its resulted as component', result);
+            debug.log('its resulted as component', result);
             rendered = {
                 type: result.type,
                 attrs: result.attrs || {},
@@ -236,7 +237,7 @@ function renderUnbindedComponent(component: any, parentNode: HTMLElement, marker
             };
         }
     } else if (typeof component === 'string') {
-        console.log('its a string', component);
+        debug.log('its a string', component);
         rendered = {
             type: 'textnode',
             attrs: {},
@@ -248,19 +249,19 @@ function renderUnbindedComponent(component: any, parentNode: HTMLElement, marker
             attrs: component.attrs || {},
             children: component.children,
         };
-        console.log('component rendered', rendered);
+        debug.log('component rendered', rendered);
     }
 
     if (typeof rendered.type === 'function') {
-        console.log('eval type');
+        debug.log('eval type');
         rendered.type = rendered.type();
     }
     if (typeof rendered.attrs === 'function') {
-        console.log('eval attrs');
+        debug.log('eval attrs');
         rendered.attrs = rendered.attrs();
     }
     if (typeof rendered.children === 'function') {
-        console.log('eval children');
+        debug.log('eval children');
         rendered.children = rendered.children();
     }
 
@@ -289,7 +290,7 @@ function renderUnbindedComponent(component: any, parentNode: HTMLElement, marker
         if (typeof rendered.children === 'string') {
             rendered.children = [rendered.children];
         }
-        console.log('rendering children', rendered.children);
+        debug.log('rendering children', rendered.children);
         assert(Array.isArray(rendered.children), `Children of ${rendered.type} should be an array`);
         for (const child of rendered.children) {
             const res = renderUnbindedComponent(child, node);
@@ -300,6 +301,6 @@ function renderUnbindedComponent(component: any, parentNode: HTMLElement, marker
 
     if (marker) parentNode.insertBefore(node, marker);
     else parentNode.appendChild(node);
-    console.groupEnd();
+    debug.groupEnd();
     return { rendered: rendered as StaticComponent, node };
 }

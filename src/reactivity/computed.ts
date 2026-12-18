@@ -1,7 +1,9 @@
 import type { Computed, ComputedValueBinding } from '../types';
 import { generateRandomId } from '../utils';
-import { startCapture, stopCapture, UPDATES_STATE } from './tracking';
+import { startCapture, stopCapture } from './tracking';
+import { addBinding } from './bindings';
 import { createState } from './state';
+import * as debug from '../debug';
 
 /** Computed values */
 export function c<T>(fn: () => T): Computed<T> {
@@ -11,26 +13,18 @@ export function c<T>(fn: () => T): Computed<T> {
 
     const container = createState({ value });
     buffer.forEach(({ key, symbol }) => {
-        if (!UPDATES_STATE.computed_value.has(symbol)) {
-            UPDATES_STATE.computed_value.set(symbol, {});
-        }
-        const state = UPDATES_STATE.computed_value.get(symbol);
-        if (!(key in state)) {
-            state[key] = [];
-        }
-
         const valueBinding: ComputedValueBinding = {
             id: generateRandomId(),
             type: 'computed_value',
             key,
             symbol,
             updateFunction: () => {
-                console.log('update computed');
+                debug.log('update computed');
                 container.value = fn();
             },
         };
 
-        state[key].push(valueBinding);
+        addBinding(valueBinding);
     });
 
     return container;

@@ -1,11 +1,6 @@
 // Entry point. Bundled into a single classic script (e.js) that exposes the public API as globals.
 
-// consoles causing huge performance deterioration
-// uncomment for memory-performance tests
-// console.group = () => void 0
-// console.groupEnd = () => void 0
-// console.log = () => void 0
-// console.info = () => void 0
+// Debug logging is compiled out by `bun run build:prod` (see src/debug.ts).
 
 import { e, errb, r } from './h';
 import { createState } from './reactivity/state';

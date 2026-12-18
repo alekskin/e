@@ -11,10 +11,11 @@ import { createElement, isTextComponent, setOrUpdateAttribute } from '../render/
 import { hasParentCaughtError, recoverComponent, withErrorBoundary } from '../render/error-boundary';
 import { evalAndBindUpdate, render, renderAndBindConditional, unbindAndDelete } from '../render/render';
 import { childrenToKeys, updateChildrenOrder } from './reconcile';
+import * as debug from '../debug';
 
 export const componentUpdateFunction = withErrorBoundary((descriptor: ComponentDescriptor) => {
-    console.group('[UPDATE] component');
-    console.info('descriptor', descriptor);
+    debug.group('[UPDATE] component');
+    debug.info('descriptor', descriptor);
     assert(typeof descriptor.component === 'function', 'Cannot perform update on non-function-component');
 
     if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
@@ -33,13 +34,13 @@ export const componentUpdateFunction = withErrorBoundary((descriptor: ComponentD
     if (rendered && descriptor.rendered) {
         if (typeof rendered === 'string') {
             if (isTextComponent(descriptor.rendered)) {
-                console.log('update text');
+                debug.log('update text');
                 // update only text
                 (descriptor.rendered as TextComponent).children = rendered;
                 (descriptor.node as Text).data = rendered;
                 return;
             } else {
-                console.log('render text instead of a component');
+                debug.log('render text instead of a component');
                 const textNode = new Text(rendered);
                 descriptor.parent.node.replaceChild(textNode, descriptor.node);
                 descriptor.node = textNode;
@@ -53,41 +54,41 @@ export const componentUpdateFunction = withErrorBoundary((descriptor: ComponentD
             if (typeof descriptor.rendered === 'string') {
                 // it was a component, now it's a text
                 // TODO: optimize
-                console.log('Change from component to text');
+                debug.log('Change from component to text');
             } else {
-                console.log('Update component');
+                debug.log('Update component');
             }
             // TODO: optimize:
             // do comparisons and make an update, ...or maybe not?
             unbindAndDelete(descriptor, { deleteMarker: false });
             renderAndBindConditional(descriptor, rendered as DefinedComponent);
         }
-        console.groupEnd();
+        debug.groupEnd();
         return;
     }
 
     // appeared
     if (rendered && !descriptor.rendered) {
-        console.log('Component appeared', 'rendered:', { ...descriptor.rendered });
+        debug.log('Component appeared', 'rendered:', { ...descriptor.rendered });
         renderAndBindConditional(descriptor, rendered as DefinedComponent);
-        console.groupEnd();
+        debug.groupEnd();
         return;
     }
 
     // disappeared
     if (!rendered && descriptor.rendered) {
-        console.log('Component removed');
+        debug.log('Component removed');
         unbindAndDelete(descriptor, { deleteMarker: false });
-        console.groupEnd();
+        debug.groupEnd();
         return;
     }
 
-    console.groupEnd();
+    debug.groupEnd();
     // here component remains non-rendered
 });
 
 export const typeUpdateFunction = withErrorBoundary((descriptor: ComponentDescriptor) => {
-    console.group('[UPDATE] Type');
+    debug.group('[UPDATE] Type');
     assert(descriptor.rendered, 'Cannot update type on falsy element');
 
     if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
@@ -105,8 +106,8 @@ export const typeUpdateFunction = withErrorBoundary((descriptor: ComponentDescri
 
     // type didn't change, no update needed
     if (newType === descriptor.rendered.type) {
-        console.log('Type didnt change');
-        console.groupEnd();
+        debug.log('Type didnt change');
+        debug.groupEnd();
         return;
     }
 
@@ -128,12 +129,12 @@ export const typeUpdateFunction = withErrorBoundary((descriptor: ComponentDescri
     descriptor.parent.node.replaceChild(newElem, prevElem);
     descriptor.node = newElem;
     descriptor.children.forEach((d) => (d.parent.node = newElem));
-    console.log('Type updated');
-    console.groupEnd();
+    debug.log('Type updated');
+    debug.groupEnd();
 });
 
 export const attributesUpdateFunction = withErrorBoundary((descriptor: ComponentDescriptor) => {
-    console.log('[UPDATE] Attributes', descriptor);
+    debug.log('[UPDATE] Attributes', descriptor);
 
     if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
         recoverComponent(descriptor);
@@ -143,8 +144,8 @@ export const attributesUpdateFunction = withErrorBoundary((descriptor: Component
     const component = typeof descriptor.component === 'function' ? descriptor.component() : descriptor.component;
 
     if (!component) {
-        console.log('No component');
-        console.groupEnd();
+        debug.log('No component');
+        debug.groupEnd();
         return;
     }
     assert(typeof component === 'object', 'Cannot update attributes on a text component');
@@ -152,8 +153,8 @@ export const attributesUpdateFunction = withErrorBoundary((descriptor: Component
 
     // TODO: check whether it should be silent return or assertion failure
     if (!descriptor.rendered) {
-        console.log('Nothing rendered');
-        console.groupEnd();
+        debug.log('Nothing rendered');
+        debug.groupEnd();
         return;
     }
 
@@ -174,16 +175,16 @@ export const attributesUpdateFunction = withErrorBoundary((descriptor: Component
         }
 
         if (newAttributes[attr] !== descriptor.rendered.attrs[attr]) {
-            console.log('Update attribute', attr);
+            debug.log('Update attribute', attr);
             setOrUpdateAttribute(descriptor.node, attr, newAttributes[attr], descriptor.rendered.attrs[attr]);
             descriptor.rendered.attrs[attr] = newAttributes[attr];
         }
     }
-    console.groupEnd();
+    debug.groupEnd();
 });
 
 export const attributeUpdateFunction = withErrorBoundary((descriptor: ComponentDescriptor, attribute: string) => {
-    console.group('[UPDATE] Attribute', attribute, descriptor);
+    debug.group('[UPDATE] Attribute', attribute, descriptor);
     assert(!!descriptor.rendered, 'Cannot perform attribute update on non-existent component');
     assert(descriptor.rendered.type !== 'textnode', 'Cannot update attributes on a text component');
 
@@ -203,18 +204,18 @@ export const attributeUpdateFunction = withErrorBoundary((descriptor: ComponentD
 
     // no updates
     if (attributeValue === descriptor.rendered.attrs[attribute]) {
-        console.log('Attribute didnt change');
-        console.groupEnd();
+        debug.log('Attribute didnt change');
+        debug.groupEnd();
         return;
     }
     setOrUpdateAttribute(descriptor.node, attribute, attributeValue, descriptor.rendered.attrs[attribute]);
     descriptor.rendered.attrs[attribute] = attributeValue;
-    console.log('Attribute updated');
-    console.groupEnd();
+    debug.log('Attribute updated');
+    debug.groupEnd();
 });
 
 export const childrenUpdateFunction = withErrorBoundary((descriptor: ComponentDescriptor) => {
-    console.group('[UPDATE] Children', descriptor);
+    debug.group('[UPDATE] Children', descriptor);
 
     if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
         recoverComponent(descriptor);
@@ -224,14 +225,14 @@ export const childrenUpdateFunction = withErrorBoundary((descriptor: ComponentDe
     const component = typeof descriptor.component === 'function' ? descriptor.component() : descriptor.component;
 
     if (!component) {
-        console.log('No component');
-        console.groupEnd();
+        debug.log('No component');
+        debug.groupEnd();
         return;
     }
 
     if (!descriptor.rendered) {
-        console.log('Nothing rendered');
-        console.groupEnd();
+        debug.log('Nothing rendered');
+        debug.groupEnd();
         return;
     }
 
@@ -242,8 +243,8 @@ export const childrenUpdateFunction = withErrorBoundary((descriptor: ComponentDe
     if (typeof newChildren === 'string') newChildren = [newChildren];
     if (!newChildren) newChildren = [];
 
-    console.log('new children', newChildren);
-    console.log(
+    debug.log('new children', newChildren);
+    debug.log(
         'prev children',
         descriptor.children.map((c) => c.rendered),
     );
@@ -271,6 +272,6 @@ export const childrenUpdateFunction = withErrorBoundary((descriptor: ComponentDe
     updateChildrenOrder(descriptor, oldOrder, newOrder);
 
     descriptor.children = newDescriptors;
-    console.log('Children updated', prevDescriptors, newChildren);
-    console.groupEnd();
+    debug.log('Children updated', prevDescriptors, newChildren);
+    debug.groupEnd();
 });

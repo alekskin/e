@@ -1,4 +1,5 @@
 import type { DefinedComponent, Falsy, Ref, StaticComponent, TextComponent } from '../types';
+import * as debug from '../debug';
 
 export function isTextComponent(component: StaticComponent | TextComponent): component is TextComponent {
     return component.type === 'textnode';
@@ -57,7 +58,7 @@ export function setOrUpdateAttribute(node: HTMLElement | Text, attribute: string
 
 export function createElement(component: StaticComponent | TextComponent): Text | HTMLElement {
     const refObj = component?.attrs?.ref;
-    console.log('refObj', refObj);
+    debug.log('refObj', refObj);
 
     if (isTextComponent(component)) {
         const textNode = document.createTextNode(component.children);

@@ -1,6 +1,6 @@
 import type { State } from '../types';
 import { assert, generateRandomId } from '../utils';
-import { emit } from './tracking';
+import { notifyWrite, trackRead } from './tracking';
 import { ArrayWithNotify } from './array';
 
 export function createState<T extends object>(
@@ -16,7 +16,7 @@ export function createState<T extends object>(
 
     const callbacks: Map<string | symbol, Array<Function>> = parentCallbacks || new Map();
     const notifyUpdate = (key: string | symbol, symbol: symbol, value: unknown) => {
-        emit('set', symbol, key as string);
+        notifyWrite(symbol, key as string);
         if (callbacks.has(key)) {
             callbacks.get(key).forEach((cb) => cb(value));
         }
@@ -45,7 +45,7 @@ export function createState<T extends object>(
         },
 
         get(target, p, receiver) {
-            if (p !== 'onUpdate') emit('get', s, p as string);
+            if (p !== 'onUpdate') trackRead(s, p as string);
             return Reflect.get(target, p, receiver);
         },
     };

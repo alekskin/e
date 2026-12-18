@@ -1,47 +1,38 @@
 import type { Binding } from './types';
-import { assert } from './utils';
 
-/* SCHEDULER STUFF */
 // INFO: This is more about rapid updates handling rather than performance thing
 // User may want to update several state values at once, which would trigger updates on each of values
 // It could be the case, when partial update is not what user wants
 // Also, it deduplicates equal updates without user noticing any difference
-const CURRENT_CYCLE: { key: symbol; planned: boolean } = { key: Symbol(), planned: false };
-const UPDATES_MAP: WeakMap<symbol, Map<string, () => void>> = new WeakMap();
-UPDATES_MAP.set(CURRENT_CYCLE.key, new Map());
 
-/** Runs every N milliseconds (depends on monitor refresh rate) */
+/** Updates for the next frame, deduplicated by key */
+let pending = new Map<string, () => void>();
+let planned = false;
+
+/** Runs once per animation frame, when updates are pending */
 function runUpdatesCycle() {
-    const updates = [...UPDATES_MAP.get(CURRENT_CYCLE.key).values()];
+    const updates = [...pending.values()];
+    if (updates.length === 0) return;
 
-    if (updates.length > 0) {
-        UPDATES_MAP.delete(CURRENT_CYCLE.key);
-        delete CURRENT_CYCLE.key;
-        CURRENT_CYCLE.key = Symbol();
+    // updates triggered while running go to the next cycle
+    pending = new Map();
+    planned = false;
 
-        UPDATES_MAP.set(CURRENT_CYCLE.key, new Map());
-        CURRENT_CYCLE.planned = false;
-
-        for (const update of updates) {
-            update.call(update);
-        }
-    }
+    for (const update of updates) update();
 }
 
 function planNextCycle() {
-    if (CURRENT_CYCLE.planned) return;
-    CURRENT_CYCLE.planned = true;
+    if (planned) return;
+    planned = true;
     window.requestAnimationFrame(runUpdatesCycle);
 }
 
 export function scheduleNextUpdate(binding: Binding) {
-    assert(UPDATES_MAP.has(CURRENT_CYCLE.key), 'Cannot find updates key for curreny cycle');
-    const { id, symbol, key, type } = binding;
     // key to deduplicate update of the same element
     // e.g. conditional component that subscribed to more than one state fields
-    let updateKey = `${id}:${symbol.description}:${key}:${type}`;
+    let updateKey = `${binding.id}:${binding.symbol.description}:${binding.key}:${binding.type}`;
     if (binding.type === 'attribute') updateKey += `:${binding.attributeName}`;
-    UPDATES_MAP.get(CURRENT_CYCLE.key).set(updateKey, binding.updateFunction);
+    pending.set(updateKey, binding.updateFunction);
 
     planNextCycle();
 }

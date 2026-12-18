@@ -2,10 +2,11 @@
     "name": "e",
     "private": true,
     "scripts": {
-        "build": "bun build src/index.ts --outfile e.js --format iife --target browser",
+        "build": "bun build src/index.ts --outfile e.js --format iife --target browser --define __DEV__=true",
         "typecheck": "tsc --noEmit -p .",
         "test": "bun run build && bun test",
-        "server": "bun run build && START_SERVER=true bun run ./tests/server.ts"
+        "server": "bun run build && START_SERVER=true bun run ./tests/server.ts",
+        "build:prod": "bun build src/index.ts --outfile dist/e.min.js --format iife --target browser --define __DEV__=false --minify"
     },
     "devDependencies": {
         "@types/bun": "latest",
