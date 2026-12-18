@@ -1,6 +1,6 @@
-import type { ComponentDescriptor } from '../types';
+import type { ComponentDescriptor, Ref } from '../types';
 import { removeBinding } from '../reactivity/bindings';
-import { isTextComponent } from './dom';
+import { elementOf, isTextComponent } from './dom';
 import * as debug from '../debug';
 
 export function runMountHook(descriptor: ComponentDescriptor) {
@@ -23,8 +23,9 @@ export function unbindAndDelete(
 
     descriptor.bindings = descriptor.bindings.filter((b) => !options.deleteComponentBinding && b.type === 'component');
 
+    const parentNode = elementOf(descriptor.parent);
     if (options?.deleteMarker && descriptor.markerNode) {
-        descriptor.parent.node.removeChild(descriptor.markerNode);
+        parentNode.removeChild(descriptor.markerNode);
         delete descriptor.markerNode;
     }
 
@@ -34,12 +35,12 @@ export function unbindAndDelete(
     }
 
     descriptor.children = [];
-    if (descriptor.parent.node.contains(descriptor.node)) {
-        descriptor.parent.node.removeChild(descriptor.node);
+    if (descriptor.node && parentNode.contains(descriptor.node)) {
+        parentNode.removeChild(descriptor.node);
     }
 
-    if (descriptor.rendered && !isTextComponent(descriptor.rendered) && descriptor.rendered.attrs?.ref)
-        descriptor.rendered.attrs.ref.ref = undefined;
+    const ref = descriptor.rendered && !isTextComponent(descriptor.rendered) && descriptor.rendered.attrs?.ref;
+    if (ref) (ref as Ref).ref = undefined;
     descriptor.node = undefined;
     descriptor.rendered = undefined;
 

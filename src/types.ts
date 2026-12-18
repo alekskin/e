@@ -1,50 +1,80 @@
 // Internal data model.
 //
-//   Component (what users write) --resolve--> Spec (what was rendered) --> DOM node
-//
-// Types are intentionally loose (`any` in places) until strict mode is turned on.
+//   Component (what users write: e(...), strings, functions)
+//     --specOf--> RawSpec (type/attrs/children may still be reactive functions)
+//     --resolveSpec--> ResolvedSpec (what was rendered) --createElement--> DOM node
 
 /** A value, or a function computing it from state (reactive) */
 export type Reactive<T> = T | (() => T);
 
 export type Falsy = false | null | undefined | 0 | '';
-export type AttrValue = string | number | boolean | EventListener | CSSStyleDeclaration | void;
 
-export type Ref<T extends Text | HTMLElement> = { ref: T | undefined };
+export type Ref<T extends Text | HTMLElement = HTMLElement | Text> = { ref: T | undefined };
 export type Computed<T> = { value: T };
 
 export type State<T extends object> = T & {
-    onUpdate?: (k: string, cb: (n: any) => void) => void;
-    __originalObject?: T;
+    onUpdate: <K extends keyof T & string>(field: K, cb: (value: T[K]) => void) => void;
 };
 
-export type OnMountHook = (() => void) | (() => () => void) | undefined;
-export type LifecycleHook = { value: OnMountHook };
+/** Value of a rendered attribute */
+export type AttrValue =
+    | string
+    | number
+    | boolean
+    | null
+    | undefined
+    | EventListener
+    | Partial<CSSStyleDeclaration>
+    | Ref;
+
+/** Attributes as written by users: values may be reactive (except event listeners and refs) */
+export interface Attributes {
+    key?: Reactive<string | number>;
+    ref?: Ref;
+    [name: string]: Reactive<AttrValue>;
+}
+
+/** Attributes with reactive values evaluated */
+export type ResolvedAttributes = Record<string, AttrValue>;
+
+export type MountHook = () => void | (() => void);
+export type LifecycleHook = { value: MountHook | undefined };
+
+/** A child of an element: text, an element, or a function returning one of them (dynamic component) */
+export type Component = string | DefinedComponent | DynamicComponent;
+export type DynamicComponent = () => DefinedComponent | string | Falsy;
+
+/** Children as stored in a component: a list, or a single text (`e('p', 'text')`) */
+export type Children = Component[] | string;
 
 /** Result of `e(...)` */
 export interface DefinedComponent {
     type: Reactive<string>;
-    attrs: any;
-    children: any;
+    attrs: Reactive<Attributes | Falsy> | undefined;
+    children: Reactive<Children | Falsy>;
     lifecycleHook: LifecycleHook;
-    with: (cb: OnMountHook) => DefinedComponent;
+    with: (hook: MountHook) => DefinedComponent;
 }
 
-/** Anything that can be rendered as a child */
-export type Component = string | DefinedComponent | (() => DefinedComponent | string | Falsy);
+export type ErrorBoundaryComponent = (e: unknown) => Component;
 
-export type ErrorBoundaryComponent = (e: Error) => Component | Falsy;
+export interface RawSpec {
+    type: Reactive<string>;
+    attrs: Reactive<Attributes | Falsy> | undefined;
+    children: Reactive<Children | Falsy>;
+}
 
-/** A component with its reactive parts evaluated (or, before resolving, not yet) */
-export interface Spec {
-    type: any;
-    attrs: any;
-    children: any;
+export interface ResolvedSpec {
+    type: string;
+    /** undefined only for components re-rendered with falsy attrs (see QUIRK in resolveSpec) */
+    attrs: ResolvedAttributes | undefined;
+    /** a text for text nodes, a list of children otherwise */
+    children: Children;
     /** set when the error boundary is rendered in place of the component */
     errorBoundaryRendered?: boolean;
 }
 
-export interface TextComponent extends Spec {
+export interface TextSpec extends ResolvedSpec {
     type: 'textnode';
     children: string;
 }
@@ -53,17 +83,18 @@ export interface ComponentDescriptor {
     id: string;
     // dynamic - component can appear and disappear and require marker comment
     type: 'dynamic' | 'static';
+    /** the root descriptor has no parent; every other descriptor has one */
     parent: ComponentDescriptor;
-    node: any;
+    node: HTMLElement | Text | undefined;
     markerNode?: Comment;
-    component: any;
+    component: Component;
     errorBoundaryComponent?: ErrorBoundaryComponent;
-    renderErrorBoundary?: (e: Error) => void;
-    rendered: any;
+    renderErrorBoundary?: (e: unknown) => void;
+    rendered: ResolvedSpec | undefined;
     children: ComponentDescriptor[];
     bindings: Binding[];
     lifecycleHook: {
-        onMount?: OnMountHook;
+        onMount?: MountHook;
         onUnmount?: () => void;
     };
 }

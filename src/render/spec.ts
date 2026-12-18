@@ -1,6 +1,6 @@
 // The render pipeline shared by every render path:
-//   component -> spec (specOf/textSpec) -> resolved spec (resolveSpec) -> DOM node
-import type { ComponentDescriptor, DefinedComponent, Spec, TextComponent } from '../types';
+//   component -> RawSpec (specOf/textSpec) -> ResolvedSpec (resolveSpec) -> DOM node (createElement)
+import type { Component, ComponentDescriptor, DefinedComponent, RawSpec, ResolvedSpec, TextSpec } from '../types';
 import { assert } from '../utils';
 import { evalAndBindUpdate, type DescriptorBindingType } from './bind';
 
@@ -16,23 +16,27 @@ export const bound =
 /** Evaluate without any subscriptions (used for error boundaries) */
 export const unbound: Evaluate = (fn) => fn();
 
-/** Event listeners are functions too, but they are not reactive */
-export const isReactiveAttr = (name: string, value: unknown) => typeof value === 'function' && !name.startsWith('on');
+const isFunction = (value: unknown): value is () => unknown => typeof value === 'function';
 
-export function textSpec(text: string): TextComponent {
+/** Event listeners are functions too, but they are not reactive */
+export const isReactiveAttr = (name: string, value: unknown): value is () => unknown =>
+    isFunction(value) && !name.startsWith('on');
+
+export function textSpec(text: string): TextSpec {
     return { type: 'textnode', attrs: {}, children: text };
 }
 
-export function specOf(value: DefinedComponent | string): Spec {
+export function specOf(value: DefinedComponent | string): RawSpec | TextSpec {
     if (typeof value === 'string') return textSpec(value);
     return { type: value.type, attrs: value.attrs, children: value.children };
 }
 
 /** Replaces reactive attribute functions with their values, in place */
-export function evaluateAttrs(attrs: Record<string, any>, evaluate: Evaluate) {
+export function evaluateAttrs(attrs: Record<string, unknown>, evaluate: Evaluate) {
     for (const attr in attrs) {
-        if (isReactiveAttr(attr, attrs[attr])) {
-            attrs[attr] = evaluate(attrs[attr], 'attribute', attr);
+        const value = attrs[attr];
+        if (isReactiveAttr(attr, value)) {
+            attrs[attr] = evaluate(value, 'attribute', attr);
         }
     }
 }
@@ -44,33 +48,45 @@ export interface ResolveOptions {
     lenient?: boolean;
 }
 
-/** Evaluates every reactive part of the spec, in place */
-export function resolveSpec<S extends Spec>(spec: S, evaluate: Evaluate, options: ResolveOptions = {}): S {
-    if (typeof spec.type === 'function') spec.type = evaluate(spec.type, 'type');
-    if (typeof spec.attrs === 'function') spec.attrs = evaluate(spec.attrs, 'attributes');
-    if (typeof spec.children === 'function') {
-        spec.children = evaluate(spec.children, 'children');
-        if (options.childrenFallback) spec.children = spec.children || [];
+/**
+ * Evaluates every reactive part of the spec.
+ * Works in place, because for `e('textnode', ...)` components the spec is the component itself (see render).
+ */
+export function resolveSpec(
+    spec: RawSpec | ResolvedSpec,
+    evaluate: Evaluate,
+    options: ResolveOptions = {},
+): ResolvedSpec {
+    // values are checked at runtime below, so the spec is handled as untyped while it's being resolved
+    const s: { type: unknown; attrs: unknown; children: unknown } = spec;
+
+    if (isFunction(s.type)) s.type = evaluate(s.type, 'type');
+    if (isFunction(s.attrs)) s.attrs = evaluate(s.attrs, 'attributes');
+    if (isFunction(s.children)) {
+        s.children = evaluate(s.children, 'children');
+        if (options.childrenFallback) s.children = s.children || [];
     }
 
-    if (spec.attrs || !options.lenient) {
+    if (s.attrs || !options.lenient) {
         // copy object, otherwise changes affect component
-        spec.attrs = { ...spec.attrs };
-        evaluateAttrs(spec.attrs, evaluate);
+        const attrs: Record<string, unknown> = { ...(s.attrs as object) };
+        s.attrs = attrs;
+        evaluateAttrs(attrs, evaluate);
     }
 
-    assert(typeof spec.type !== 'function', 'Cannot proceed with function type');
-    if (!options.lenient) assert(!!spec.type, 'Cannot render nullish element');
-    assert(typeof spec.attrs !== 'function', 'Cannot proceed with function attributes');
-    assert(typeof spec.children !== 'function', 'Cannot proceed with function children');
-    if (spec.attrs) {
-        assert(Object.keys(spec.attrs).every((k) => !isReactiveAttr(k, spec.attrs[k])));
+    assert(typeof s.type !== 'function', 'Cannot proceed with function type');
+    if (!options.lenient) assert(!!s.type, 'Cannot render nullish element');
+    assert(typeof s.attrs !== 'function', 'Cannot proceed with function attributes');
+    assert(typeof s.children !== 'function', 'Cannot proceed with function children');
+    if (s.attrs) {
+        const attrs = s.attrs as Record<string, unknown>;
+        assert(Object.keys(attrs).every((k) => !isReactiveAttr(k, attrs[k])));
     }
-    return spec;
+    return spec as ResolvedSpec;
 }
 
 /** Text children (`e('p', 'text')`) become a one-element list */
-export function normalizeChildren(spec: Spec): any[] {
+export function normalizeChildren(spec: ResolvedSpec): Component[] {
     if (typeof spec.children === 'string') spec.children = [spec.children];
     return spec.children;
 }

@@ -20,7 +20,10 @@
     }
     const [attrs, children] = rest;
     const isList = Array.isArray(children) || typeof children === "function";
-    return { attrs, children: isList ? children : [children] };
+    return {
+      attrs,
+      children: isList ? children : [children]
+    };
   }
   function e(type, ...rest) {
     const lifecycleHook = { value: undefined };
@@ -180,18 +183,15 @@
       return new Proxy(this, {
         get: (target, prop) => {
           if (prop in target) {
-            return target[prop];
+            return Reflect.get(target, prop);
           }
-          if (typeof Array.prototype[prop] === "function") {
-            return function() {
-              const result = this.arr[prop].apply(this.arr, arguments);
-              if (result === this.arr) {
-                return this;
-              }
-              return result;
+          if (typeof Reflect.get(Array.prototype, prop) === "function") {
+            return function(...args) {
+              const result = Reflect.get(this.arr, prop).apply(this.arr, args);
+              return result === this.arr ? this : result;
             };
           }
-          return this.arr[prop];
+          return Reflect.get(this.arr, prop);
         },
         set: (target, prop, value) => {
           if (prop === "length") {
@@ -203,63 +203,61 @@
             return true;
           }
           if (!isNaN(Number(prop))) {
-            this.arr[prop] = this._wrapItem(value);
+            Reflect.set(this.arr, prop, this._wrapItem(value));
             this.notify(this.arr);
             return true;
           }
-          target[prop] = value;
+          Reflect.set(target, prop, value);
           return true;
         }
       });
     }
     push(...items) {
-      const result = this.arr.push.apply(this.arr, this._wrapItems(items));
+      const result = this.arr.push(...this._wrapItems(items));
       this.notify(this.arr);
       return result;
     }
     pop() {
-      const result = this.arr.pop.call(this.arr);
+      const result = this.arr.pop();
       if (result)
         this.notify(this.arr);
       return this._unwrapItem(result);
     }
     splice(start, deleteCount, ...rest) {
-      const items = this._wrapItems(rest);
-      const result = this.arr.splice.call(this.arr, start, deleteCount, ...items);
+      const result = this.arr.splice(start, deleteCount, ...this._wrapItems(rest));
       this.notify(this.arr);
       return this._unwrapItems(result);
     }
     sort(compareFn) {
-      const result = this.arr.sort.call(this.arr, compareFn);
+      const result = this.arr.sort(compareFn);
       this.notify(this.arr);
       return result;
     }
     shift() {
-      const result = this.arr.shift.call(this.arr);
+      const result = this.arr.shift();
       if (result)
         this.notify(this.arr);
       return this._unwrapItem(result);
     }
     unshift(...rest) {
-      const items = this._wrapItems(rest);
-      const result = this.arr.unshift.apply(this.arr, items);
+      const result = this.arr.unshift(...this._wrapItems(rest));
       this.notify(this.arr);
       return result;
     }
     reverse() {
-      this.arr.reverse.call(this.arr);
+      this.arr.reverse();
       this.notify(this.arr);
       return this;
     }
     fill(value, start, end) {
-      this.arr.fill.call(this.arr, this._wrapItem(value), start, end);
+      this.arr.fill(this._wrapItem(value), start, end);
       this.notify(this.arr);
       return this;
     }
     onUpdate() {}
     _wrapItem(item) {
       if (item && typeof item === "object") {
-        return createState(item);
+        return makeState(item);
       }
       return item;
     }
@@ -270,32 +268,25 @@
       return originalObject || item;
     }
     _wrapItems(items) {
-      const result = [];
-      for (const item of items) {
-        result.push(this._wrapItem(item));
-      }
-      return result;
+      return Array.from(items, (item) => this._wrapItem(item));
     }
     _unwrapItems(items) {
-      const result = [];
-      for (const item of items) {
-        result.push(this._unwrapItem(item));
-      }
-      return result;
+      return Array.from(items, (item) => this._unwrapItem(item));
     }
   }
 
   // src/reactivity/state.ts
-  function createState(obj, parentSymbol, parentKey, parentCallbacks) {
+  function createState(obj) {
+    return makeState(obj);
+  }
+  function makeState(obj, parentSymbol, parentKey, parentCallbacks) {
     assert(Boolean(obj), "Cannot create state of nullish value");
     assert(typeof obj === "object", "Cannot create state of plain value. Please, use Object or Array");
     const s = parentSymbol || Symbol(generateRandomId());
     const callbacks = parentCallbacks || new Map;
     const notifyUpdate = (key, symbol, value) => {
       notifyWrite(symbol, key);
-      if (callbacks.has(key)) {
-        callbacks.get(key).forEach((cb) => cb(value));
-      }
+      callbacks.get(key)?.forEach((cb) => cb(value));
     };
     if (Array.isArray(obj)) {
       const wrappedArr = new ArrayWithNotify(obj, (newValue) => notifyUpdate(parentKey, parentSymbol, newValue));
@@ -305,7 +296,7 @@
       set(target, p, newValue, receiver) {
         if (Reflect.get(target, p, receiver) == newValue)
           return true;
-        const result = Reflect.set(target, p, Array.isArray(newValue) ? createState(newValue, s, p, callbacks) : newValue, receiver);
+        const result = Reflect.set(target, p, Array.isArray(newValue) ? makeState(newValue, s, p, callbacks) : newValue, receiver);
         notifyUpdate(p, s, newValue);
         return result;
       },
@@ -318,12 +309,13 @@
     const state = {};
     for (const v in obj) {
       assert(v !== "onUpdate", "`onUpdate` is a reserved key");
-      if (Array.isArray(obj[v])) {
-        state[v] = createState(obj[v], s, v, callbacks);
-      } else if (typeof obj[v] === "object" && Boolean(obj[v])) {
-        state[v] = createState(obj[v]);
+      const value = obj[v];
+      if (Array.isArray(value)) {
+        state[v] = makeState(value, s, v, callbacks);
+      } else if (typeof value === "object" && Boolean(value)) {
+        state[v] = makeState(value);
       } else {
-        state[v] = obj[v];
+        state[v] = value;
       }
     }
     state.onUpdate = function(field, cb) {
@@ -342,7 +334,7 @@
     const buffer = startCapture();
     const value = fn();
     stopCapture();
-    const container = createState({ value });
+    const container = makeState({ value });
     buffer.forEach(({ key, symbol }) => {
       const valueBinding = {
         id: generateRandomId(),
@@ -360,11 +352,11 @@
   }
 
   // src/render/dom.ts
-  function isTextComponent(component) {
-    return component.type === "textnode";
+  function isTextComponent(spec) {
+    return spec.type === "textnode";
   }
-  function isComponent(component) {
-    return Boolean(component);
+  function isComponent(value) {
+    return Boolean(value);
   }
   function setOrUpdateAttribute(node, attribute, value, prevValue) {
     if (node instanceof Text)
@@ -387,20 +379,20 @@
         if (typeof value === "function")
           node.addEventListener(eventName, value);
         else
-          node.setAttribute(attribute, value.toString());
+          node.setAttribute(attribute, String(value));
       }
       return;
     }
     if (typeof value === "boolean") {
-      node[attribute] = Boolean(value);
+      Reflect.set(node, attribute, value);
       return;
     }
     if (attribute === "value") {
-      node.value = value ? value.toString() : "";
+      node.value = value ? String(value) : "";
       return;
     }
     if (attribute === "style" && typeof value === "object") {
-      node.style = null;
+      Reflect.set(node, "style", null);
       Object.assign(node.style, value);
       return;
     }
@@ -422,15 +414,19 @@
     if (refObj)
       refObj.ref = node;
     for (const attr in component.attrs || {}) {
-      setOrUpdateAttribute(node, attr, component.attrs[attr], undefined);
+      setOrUpdateAttribute(node, attr, component.attrs?.[attr], undefined);
     }
     return node;
+  }
+  function elementOf(descriptor) {
+    return descriptor.node;
   }
 
   // src/render/spec.ts
   var bound = (descriptor) => (fn, type, attributeName) => evalAndBindUpdate(descriptor, fn, type, attributeName);
   var unbound = (fn) => fn();
-  var isReactiveAttr = (name, value) => typeof value === "function" && !name.startsWith("on");
+  var isFunction = (value) => typeof value === "function";
+  var isReactiveAttr = (name, value) => isFunction(value) && !name.startsWith("on");
   function textSpec(text) {
     return { type: "textnode", attrs: {}, children: text };
   }
@@ -441,32 +437,36 @@
   }
   function evaluateAttrs(attrs, evaluate) {
     for (const attr in attrs) {
-      if (isReactiveAttr(attr, attrs[attr])) {
-        attrs[attr] = evaluate(attrs[attr], "attribute", attr);
+      const value = attrs[attr];
+      if (isReactiveAttr(attr, value)) {
+        attrs[attr] = evaluate(value, "attribute", attr);
       }
     }
   }
   function resolveSpec(spec, evaluate, options = {}) {
-    if (typeof spec.type === "function")
-      spec.type = evaluate(spec.type, "type");
-    if (typeof spec.attrs === "function")
-      spec.attrs = evaluate(spec.attrs, "attributes");
-    if (typeof spec.children === "function") {
-      spec.children = evaluate(spec.children, "children");
+    const s = spec;
+    if (isFunction(s.type))
+      s.type = evaluate(s.type, "type");
+    if (isFunction(s.attrs))
+      s.attrs = evaluate(s.attrs, "attributes");
+    if (isFunction(s.children)) {
+      s.children = evaluate(s.children, "children");
       if (options.childrenFallback)
-        spec.children = spec.children || [];
+        s.children = s.children || [];
     }
-    if (spec.attrs || !options.lenient) {
-      spec.attrs = { ...spec.attrs };
-      evaluateAttrs(spec.attrs, evaluate);
+    if (s.attrs || !options.lenient) {
+      const attrs = { ...s.attrs };
+      s.attrs = attrs;
+      evaluateAttrs(attrs, evaluate);
     }
-    assert(typeof spec.type !== "function", "Cannot proceed with function type");
+    assert(typeof s.type !== "function", "Cannot proceed with function type");
     if (!options.lenient)
-      assert(!!spec.type, "Cannot render nullish element");
-    assert(typeof spec.attrs !== "function", "Cannot proceed with function attributes");
-    assert(typeof spec.children !== "function", "Cannot proceed with function children");
-    if (spec.attrs) {
-      assert(Object.keys(spec.attrs).every((k) => !isReactiveAttr(k, spec.attrs[k])));
+      assert(!!s.type, "Cannot render nullish element");
+    assert(typeof s.attrs !== "function", "Cannot proceed with function attributes");
+    assert(typeof s.children !== "function", "Cannot proceed with function children");
+    if (s.attrs) {
+      const attrs = s.attrs;
+      assert(Object.keys(attrs).every((k) => !isReactiveAttr(k, attrs[k])));
     }
     return spec;
   }
@@ -483,6 +483,9 @@
   }
 
   // src/render/error-boundary.ts
+  function hasErrorBoundary(component) {
+    return (typeof component === "function" || typeof component === "object") && ERR_BOUNDARY_KEY in component;
+  }
   function withErrorBoundary(fn) {
     return function(descriptor, ...args) {
       try {
@@ -490,7 +493,6 @@
       } catch (err) {
         groupEnd();
         error("error caught", err);
-        log("Error boundary?", descriptor.renderErrorBoundary);
         if (descriptor.renderErrorBoundary) {
           descriptor.renderErrorBoundary(err);
         } else {
@@ -500,12 +502,11 @@
     };
   }
   function resolveDetached(component) {
-    let value = component;
-    if (typeof value === "function") {
-      value = value();
-      if (!isComponent(value))
-        return;
-    }
+    if (typeof component !== "function")
+      return resolveSpec(specOf(component), unbound);
+    const value = component();
+    if (!isComponent(value))
+      return;
     return resolveSpec(specOf(value), unbound);
   }
   function renderDetached(component, parentNode, marker) {
@@ -519,7 +520,8 @@
     if (spec.type !== "textnode") {
       const children = normalizeChildren(spec);
       assert(Array.isArray(children), `Children of ${spec.type} should be an array`);
-      spec.children = children.map((child) => renderDetached(child, node).rendered).filter(Boolean);
+      const renderedChildren = children.map((child) => renderDetached(child, node).rendered).filter(Boolean);
+      spec.children = renderedChildren;
     }
     insertNode(parentNode, node, marker);
     groupEnd();
@@ -530,12 +532,13 @@
     log("descriptor", descriptor, err);
     assert(!!descriptor.errorBoundaryComponent, "Cannot render absent error boundary");
     assert(typeof descriptor.errorBoundaryComponent === "function", "Cannot render absent error boundary");
-    if (descriptor.parent.node.contains(descriptor.node)) {
-      descriptor.parent.node.removeChild(descriptor.node);
+    const parentNode = elementOf(descriptor.parent);
+    if (descriptor.node && parentNode.contains(descriptor.node)) {
+      parentNode.removeChild(descriptor.node);
     }
     descriptor.node = undefined;
     descriptor.rendered = undefined;
-    const result = renderDetached(descriptor.errorBoundaryComponent(err), descriptor.parent.node, descriptor.markerNode);
+    const result = renderDetached(descriptor.errorBoundaryComponent(err), parentNode, descriptor.markerNode);
     descriptor.rendered = { ...result.rendered, errorBoundaryRendered: true };
     descriptor.node = result.node;
   }
@@ -549,29 +552,31 @@
       return;
     }
     const oldNode = descriptor.node;
-    if (document.body.contains(oldNode))
-      oldNode.parentNode.removeChild(oldNode);
-    descriptor.node = createElement(spec);
+    if (oldNode && document.body.contains(oldNode))
+      oldNode.parentNode?.removeChild(oldNode);
+    const node = createElement(spec);
+    descriptor.node = node;
     if (spec.type !== "textnode") {
       const children = normalizeChildren(spec);
       assert(children.length >= descriptor.children.length, "Children size is different");
       assert(Array.isArray(children), `Children of ${spec.type} should be an array`);
       for (let i = 0;i < children.length; i++) {
+        const childComponent = children[i];
         const child = descriptor.children[i];
         if (!child) {
-          render(children[i], descriptor, { appendImmediately: true });
+          render(childComponent, descriptor, { appendImmediately: true });
           continue;
         }
         if (child.type === "dynamic") {
           child.markerNode = new Comment(child.id);
-          descriptor.node.appendChild(child.markerNode);
+          node.appendChild(child.markerNode);
         }
-        rerenderDetached(child, children[i]);
+        rerenderDetached(child, childComponent);
       }
       spec.children = [];
     }
     descriptor.rendered = spec;
-    insertNode(descriptor.parent.node, descriptor.node, descriptor.markerNode);
+    insertNode(elementOf(descriptor.parent), node, descriptor.markerNode);
     groupEnd();
   });
   function recoverComponent(descriptor) {
@@ -579,9 +584,9 @@
     assert(descriptor.rendered && descriptor.rendered.errorBoundaryRendered, "Cannot recover actual component");
     if (hasParentCaughtError(descriptor))
       return;
-    if (document.body.contains(descriptor.node)) {
-      descriptor.node.parentNode.removeChild(descriptor.node);
-    }
+    const node = descriptor.node;
+    if (node && document.body.contains(node))
+      node.parentNode?.removeChild(node);
     descriptor.node = undefined;
     descriptor.rendered = undefined;
     rerenderDetached(descriptor);
@@ -613,19 +618,21 @@
       removeBinding(binding);
     });
     descriptor.bindings = descriptor.bindings.filter((b) => !options.deleteComponentBinding && b.type === "component");
+    const parentNode = elementOf(descriptor.parent);
     if (options?.deleteMarker && descriptor.markerNode) {
-      descriptor.parent.node.removeChild(descriptor.markerNode);
+      parentNode.removeChild(descriptor.markerNode);
       delete descriptor.markerNode;
     }
     for (const child of descriptor.children) {
       unbindAndDelete(child, { deleteMarker: true, deleteComponentBinding: true });
     }
     descriptor.children = [];
-    if (descriptor.parent.node.contains(descriptor.node)) {
-      descriptor.parent.node.removeChild(descriptor.node);
+    if (descriptor.node && parentNode.contains(descriptor.node)) {
+      parentNode.removeChild(descriptor.node);
     }
-    if (descriptor.rendered && !isTextComponent(descriptor.rendered) && descriptor.rendered.attrs?.ref)
-      descriptor.rendered.attrs.ref.ref = undefined;
+    const ref = descriptor.rendered && !isTextComponent(descriptor.rendered) && descriptor.rendered.attrs?.ref;
+    if (ref)
+      ref.ref = undefined;
     descriptor.node = undefined;
     descriptor.rendered = undefined;
     if (typeof descriptor.lifecycleHook.onUnmount === "function") {
@@ -635,77 +642,67 @@
 
   // src/update/reconcile.ts
   function childrenToKeys(children) {
-    const keysTracker = new Map;
-    const keys = [];
-    for (let i = 0;i < children.length; i++) {
-      const key = getKeyFromAttributes(children[i]);
-      if (!keysTracker.has(key))
-        keysTracker.set(key, 1);
-      const currentCount = keysTracker.get(key);
-      keys.push(`${key}::${currentCount}`);
-      keysTracker.set(key, currentCount + 1);
-    }
-    return keys;
+    const keysCount = new Map;
+    return children.map((child) => {
+      const key = keyOf(child);
+      const count = keysCount.get(key) ?? 1;
+      keysCount.set(key, count + 1);
+      return `${key}::${count}`;
+    });
   }
-  function getKeyFromAttributes(comp) {
-    const component = typeof comp === "function" ? comp() : comp;
+  function keyOf(child) {
+    const component = typeof child === "function" ? child() : child;
     if (!component)
       return DEFAULT_KEY;
     if (typeof component === "string")
-      return component || DEFAULT_KEY;
-    if (typeof component === "object" && component.type === "textnode") {
+      return component;
+    if (typeof component !== "object")
+      return DEFAULT_KEY;
+    if (component.type === "textnode") {
       const children = typeof component.children === "function" ? component.children() : component.children;
       return children || DEFAULT_KEY;
     }
-    let attrs;
-    attrs = typeof component === "object" ? component.attrs : {};
-    if (typeof attrs === "function")
-      attrs = attrs();
-    let key = undefined;
-    if (attrs && typeof attrs.key !== "undefined")
-      key = attrs.key;
-    if (typeof key === "function")
-      key = key();
-    return key || DEFAULT_KEY;
+    const attrs = typeof component.attrs === "function" ? component.attrs() : component.attrs;
+    const key = attrs ? attrs.key : undefined;
+    return (typeof key === "function" ? key() : key) || DEFAULT_KEY;
   }
   function updateChildrenOrder(parent, oldOrder, newOrder) {
+    const parentNode = elementOf(parent);
     const newKeys = new Set(newOrder.map(({ key }) => key));
     const oldIndexMap = new Map(oldOrder.map(({ key }, i) => [key, i]));
-    const newIndexToOldIndex = newOrder.map(({ key }) => oldIndexMap.has(key) ? oldIndexMap.get(key) : -1);
-    const filtered = newIndexToOldIndex.map((val, i) => ({ val, i })).filter((x) => x.val !== -1);
-    const lis = computeLIS(filtered.map((x) => x.val));
-    const keepSet = new Set(lis);
+    const keptOldIndices = newOrder.map(({ key }) => oldIndexMap.get(key)).filter((index) => index !== undefined);
+    const keepSet = new Set(computeLIS(keptOldIndices));
     let lastDescriptor = null;
     for (let i = newOrder.length - 1;i >= 0; i--) {
       const { key, descriptor } = newOrder[i];
       const oldIndex = oldIndexMap.get(key);
       if (oldIndex === undefined || !keepSet.has(oldIndex)) {
-        if (lastDescriptor && !parent.node.contains(lastDescriptor.node))
+        const before = lastDescriptor?.node ?? null;
+        if (lastDescriptor && !parentNode.contains(before))
           continue;
-        parent.node.insertBefore(descriptor.node, lastDescriptor ? lastDescriptor.node : undefined);
+        parentNode.insertBefore(descriptor.node, before);
         if (descriptor.type === "dynamic") {
           if (!descriptor.markerNode)
             descriptor.markerNode = new Comment(descriptor.id);
-          parent.node.insertBefore(descriptor.markerNode, lastDescriptor ? lastDescriptor.node : undefined);
+          parentNode.insertBefore(descriptor.markerNode, before);
         }
       }
       lastDescriptor = descriptor;
     }
-    oldOrder.forEach(({ key, descriptor }) => {
+    for (const { key, descriptor } of oldOrder) {
       if (!newKeys.has(key)) {
         unbindAndDelete(descriptor, { deleteComponentBinding: true, deleteMarker: true });
       }
-    });
+    }
   }
   function computeLIS(sequence) {
-    if (!sequence || sequence.length === 0)
+    if (sequence.length === 0)
       return [];
     const piles = [];
     const predecessors = Array(sequence.length).fill(-1);
-    const pileTops = [];
-    for (let i = 0;i < sequence.length; i++) {
-      const num = sequence[i];
-      let left = 0, right = piles.length;
+    sequence.forEach((num, i) => {
+      let left = 0;
+      let right = piles.length;
       while (left < right) {
         const mid = Math.floor((left + right) / 2);
         if (sequence[piles[mid]] < num)
@@ -713,20 +710,13 @@
         else
           right = mid;
       }
-      if (left >= piles.length) {
-        piles.push(i);
-      } else {
-        piles[left] = i;
-      }
+      piles[left] = i;
       if (left > 0)
         predecessors[i] = piles[left - 1];
-      pileTops[left] = i;
-    }
+    });
     const lis = [];
-    let k = piles[piles.length - 1];
-    while (k !== -1) {
+    for (let k = piles[piles.length - 1];k !== -1; k = predecessors[k]) {
       lis.push(sequence[k]);
-      k = predecessors[k];
     }
     return lis.reverse();
   }
@@ -742,6 +732,10 @@
   function currentComponent(descriptor) {
     return typeof descriptor.component === "function" ? descriptor.component() : descriptor.component;
   }
+  function assertDefinition(component, message) {
+    assert(typeof component === "object", message);
+  }
+  var attrsOf = (component) => typeof component.attrs === "function" ? component.attrs() : component.attrs;
   var componentUpdateFunction = withErrorBoundary((descriptor) => {
     group("[UPDATE] component");
     info("descriptor", descriptor);
@@ -759,7 +753,7 @@
       }
       if (typeof rendered === "string") {
         const textNode = new Text(rendered);
-        descriptor.parent.node.replaceChild(textNode, descriptor.node);
+        elementOf(descriptor.parent).replaceChild(textNode, descriptor.node);
         descriptor.node = textNode;
         descriptor.rendered = textSpec(rendered);
       } else {
@@ -782,21 +776,21 @@
       return;
     const component = currentComponent(descriptor);
     assert(Boolean(component), "Cannot perform type update on falsy component");
-    assert(typeof component === "object", "Cannot perform type update on text node");
+    assertDefinition(component, "Cannot perform type update on text node");
     assert(typeof component.type === "function", "Cannot update type with a static descriptor");
     const newType = component.type();
     if (newType === descriptor.rendered.type) {
       groupEnd();
       return;
     }
-    const attributesRaw = typeof component.attrs === "function" ? component.attrs() : component.attrs;
-    const attrs = { ...attributesRaw || {} };
+    const attrs = { ...attrsOf(component) || {} };
     evaluateAttrs(attrs, unbound);
-    const newElem = createElement({ type: newType, attrs, children: undefined });
+    const newSpec = { type: newType, attrs, children: undefined };
+    const newElem = createElement(newSpec);
     const prevElem = descriptor.node;
     newElem.replaceChildren(...prevElem.childNodes);
     descriptor.rendered.type = newType;
-    descriptor.parent.node.replaceChild(newElem, prevElem);
+    elementOf(descriptor.parent).replaceChild(newElem, prevElem);
     descriptor.node = newElem;
     groupEnd();
   });
@@ -807,22 +801,23 @@
     const component = currentComponent(descriptor);
     if (!component)
       return;
-    assert(typeof component === "object", "Cannot update attributes on a text component");
+    assertDefinition(component, "Cannot update attributes on a text component");
     assert(typeof component.attrs === "function", "Cannot perform attributes updates for static attrs");
     if (!descriptor.rendered)
       return;
+    const renderedAttrs = descriptor.rendered.attrs;
     const newAttributes = {};
-    for (const prevAttr of Object.keys(descriptor.rendered.attrs)) {
+    for (const prevAttr of Object.keys(renderedAttrs)) {
       newAttributes[prevAttr] = undefined;
     }
     Object.assign(newAttributes, component.attrs());
     for (const attr in newAttributes) {
-      if (isReactiveAttr(attr, newAttributes[attr])) {
-        newAttributes[attr] = evalAndBindUpdate(descriptor, newAttributes[attr], "attribute", attr);
-      }
-      if (newAttributes[attr] !== descriptor.rendered.attrs[attr]) {
-        setOrUpdateAttribute(descriptor.node, attr, newAttributes[attr], descriptor.rendered.attrs[attr]);
-        descriptor.rendered.attrs[attr] = newAttributes[attr];
+      const value = newAttributes[attr];
+      const newValue = isReactiveAttr(attr, value) ? evalAndBindUpdate(descriptor, value, "attribute", attr) : value;
+      newAttributes[attr] = newValue;
+      if (newValue !== renderedAttrs[attr]) {
+        setOrUpdateAttribute(descriptor.node, attr, newValue, renderedAttrs[attr]);
+        renderedAttrs[attr] = newValue;
       }
     }
   });
@@ -833,14 +828,16 @@
     if (recoverIfFailed(descriptor))
       return;
     const component = currentComponent(descriptor);
-    assert(typeof component === "object", "Cannot update attributes on a plain or non-existent component");
-    const attrs = typeof component.attrs === "function" ? component.attrs() : component.attrs;
-    assert(typeof attrs[attribute] === "function", `Cannot perform static attribute "${attribute}" update`);
-    const attributeValue = attrs[attribute]();
-    const prevValue = descriptor.rendered.attrs[attribute];
+    assertDefinition(component, "Cannot update attributes on a plain or non-existent component");
+    const attrs = attrsOf(component);
+    const reactiveValue = attrs[attribute];
+    assert(typeof reactiveValue === "function", `Cannot perform static attribute "${attribute}" update`);
+    const renderedAttrs = descriptor.rendered.attrs;
+    const attributeValue = reactiveValue.call(attrs);
+    const prevValue = renderedAttrs[attribute];
     if (attributeValue !== prevValue) {
       setOrUpdateAttribute(descriptor.node, attribute, attributeValue, prevValue);
-      descriptor.rendered.attrs[attribute] = attributeValue;
+      renderedAttrs[attribute] = attributeValue;
     }
     groupEnd();
   });
@@ -853,13 +850,10 @@
       groupEnd();
       return;
     }
-    assert(typeof component === "object", "Cannot update children on plain component");
+    assertDefinition(component, "Cannot update children on plain component");
     assert(typeof component.children === "function", "Cannot update static children list");
-    let newChildren = component.children();
-    if (typeof newChildren === "string")
-      newChildren = [newChildren];
-    if (!newChildren)
-      newChildren = [];
+    const result = component.children();
+    const newChildren = typeof result === "string" ? [result] : result || [];
     const prevDescriptors = descriptor.children;
     const prevKeys = childrenToKeys(prevDescriptors.map((d) => d.component));
     const newKeys = childrenToKeys(newChildren);
@@ -950,7 +944,7 @@
       bindings: [],
       lifecycleHook: { onMount: undefined, onUnmount: undefined }
     };
-    if ((typeof component === "function" || typeof component === "object") && ERR_BOUNDARY_KEY in component) {
+    if (hasErrorBoundary(component)) {
       descriptor.errorBoundaryComponent = component[ERR_BOUNDARY_KEY];
       descriptor.renderErrorBoundary = (err) => setTimeout(() => renderErrorBoundary(descriptor, err), 1);
     } else if (parent.renderErrorBoundary) {
@@ -960,14 +954,16 @@
   }
   function mountSpec(descriptor, spec) {
     descriptor.rendered = spec;
-    descriptor.node = createElement(spec);
+    const node = createElement(spec);
+    descriptor.node = node;
     if (spec.type === "textnode")
-      return;
+      return node;
     const children = normalizeChildren(spec);
     assert(Array.isArray(children), `Children of ${spec.type} should be an array`);
     for (const child of children) {
       descriptor.children.push(render(child, descriptor));
     }
+    return node;
   }
   function render(component, parent, options) {
     const descriptor = createDescriptor(component, parent);
@@ -979,7 +975,7 @@
       if (typeof component === "function") {
         if (appendImmediately) {
           descriptor.markerNode = new Comment(descriptor.id);
-          parent.node.appendChild(descriptor.markerNode);
+          elementOf(parent).appendChild(descriptor.markerNode);
         }
         descriptor.type = "dynamic";
         const result = evalAndBindUpdate(descriptor, component, "component");
@@ -988,7 +984,9 @@
           descriptor.rendered = undefined;
           return;
         }
-        if (typeof result === "string" || result.type === "textnode") {
+        if (typeof result === "string") {
+          spec = textSpec(result);
+        } else if (result.type === "textnode") {
           spec = textSpec(result);
         } else {
           spec = specOf(result);
@@ -1002,10 +1000,9 @@
         spec = specOf(component);
         descriptor.lifecycleHook.onMount = component.lifecycleHook.value;
       }
-      resolveSpec(spec, bound(descriptor), { childrenFallback: true });
-      mountSpec(descriptor, spec);
+      const node = mountSpec(descriptor, resolveSpec(spec, bound(descriptor), { childrenFallback: true }));
       if (appendImmediately) {
-        insertNode(parent.node, descriptor.node, descriptor.markerNode);
+        insertNode(elementOf(parent), node, descriptor.markerNode);
         runMountHook(descriptor);
       }
     })(descriptor);
@@ -1017,10 +1014,9 @@
     if (typeof value !== "string" && !descriptor.lifecycleHook.onMount) {
       descriptor.lifecycleHook.onMount = value.lifecycleHook.value;
     }
-    resolveSpec(spec, bound(descriptor), { lenient: true });
-    mountSpec(descriptor, spec);
+    const node = mountSpec(descriptor, resolveSpec(spec, bound(descriptor), { lenient: true }));
     assert(!!descriptor.markerNode, "Cannot insert dynamic component without a marker");
-    descriptor.parent.node.insertBefore(descriptor.node, descriptor.markerNode);
+    elementOf(descriptor.parent).insertBefore(node, descriptor.markerNode);
     runMountHook(descriptor);
     return descriptor;
   }

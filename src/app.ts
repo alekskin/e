@@ -4,10 +4,17 @@ import { e } from './h';
 import { render } from './render/render';
 import * as debug from './debug';
 
-const appErrorBoundary = (err: Error) => {
+declare global {
+    interface Window {
+        /** root descriptor, for debugging */
+        __DESCRIPTOR?: ComponentDescriptor;
+    }
+}
+
+const appErrorBoundary = (err: unknown) => {
     return e('div', { id: 'e-root-error-boundary', style: { padding: '12px', border: '1px solid black' } }, [
         e('div', 'Error occured during app rendering:'),
-        e('code', err.toString()),
+        e('code', (err as Error).toString()),
     ]);
 };
 
@@ -24,6 +31,6 @@ export function renderApp(rootComponent: Component, container: HTMLElement) {
         id: ROOT_DESCRIPTOR_ID,
         node: container,
     } as ComponentDescriptor);
-    (window as any).__DESCRIPTOR = descriptor;
+    window.__DESCRIPTOR = descriptor;
     debug.log('descriptor', descriptor);
 }

@@ -67,7 +67,7 @@ export function evalAndBindUpdate<T>(
     // and throw afterwards
     const reads = startCapture();
     let err: unknown;
-    let result: T;
+    let result: T | undefined;
     try {
         result = update.call(update);
     } catch (e) {
@@ -105,5 +105,5 @@ export function evalAndBindUpdate<T>(
     }
 
     if (err) throw err;
-    return result;
+    return result as T;
 }

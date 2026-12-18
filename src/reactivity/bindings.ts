@@ -35,7 +35,7 @@ export function addBinding(binding: Binding) {
         registry[binding.type].set(binding.symbol, byKey);
     }
     if (!(binding.key in byKey)) byKey[binding.key] = [];
-    byKey[binding.key].push(binding);
+    byKey[binding.key]!.push(binding);
 }
 
 /** Removes every binding of the same owner (id) for the binding's type/state/key */
