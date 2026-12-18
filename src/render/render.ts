@@ -1,10 +1,10 @@
-import type { Component, ComponentDescriptor, DefinedComponent, ErrorBoundaryComponent } from '../types';
+import type { Component, ComponentDescriptor, DefinedComponent, ErrorBoundaryComponent, Spec } from '../types';
 import { ERR_BOUNDARY_KEY } from '../constants';
 import { assert, generateRandomId } from '../utils';
 import { createElement, isComponent } from './dom';
 import { evalAndBindUpdate } from './bind';
 import { renderErrorBoundary, withErrorBoundary } from './error-boundary';
-import { bound, insertNode, normalizeChildren, resolveSpec, specOf, textSpec, type Spec } from './spec';
+import { bound, insertNode, normalizeChildren, resolveSpec, specOf, textSpec } from './spec';
 import { runMountHook } from './unmount';
 import * as debug from '../debug';
 

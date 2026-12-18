@@ -1,17 +1,8 @@
 // The render pipeline shared by every render path:
 //   component -> spec (specOf/textSpec) -> resolved spec (resolveSpec) -> DOM node
-import type { DefinedComponent, TextComponent } from '../types';
+import type { ComponentDescriptor, DefinedComponent, Spec, TextComponent } from '../types';
 import { assert } from '../utils';
 import { evalAndBindUpdate, type DescriptorBindingType } from './bind';
-import type { ComponentDescriptor } from '../types';
-
-/** `type`, `attrs` and `children` may still be functions (reactive) until resolved */
-export interface Spec {
-    type: any;
-    attrs: any;
-    children: any;
-    errorBoundaryRendered?: boolean;
-}
 
 /** Evaluates a reactive part of a component */
 export type Evaluate = <T>(fn: () => T, type: Exclude<DescriptorBindingType, 'component'>, attributeName?: string) => T;

@@ -1,9 +1,14 @@
-// Internal types. Ported from the former e.d.ts `vanilla` namespace.
-// TODO(phase 2/3): replace with a cleaner data model (ElementSpec / Resolved).
+// Internal data model.
+//
+//   Component (what users write) --resolve--> Spec (what was rendered) --> DOM node
+//
+// Types are intentionally loose (`any` in places) until strict mode is turned on.
 
-export type Styles = CSSStyleDeclaration | string;
-export type AttrValue = string | number | boolean | EventListener | Styles | void;
-export type Falsy = string | number | boolean | null | void;
+/** A value, or a function computing it from state (reactive) */
+export type Reactive<T> = T | (() => T);
+
+export type Falsy = false | null | undefined | 0 | '';
+export type AttrValue = string | number | boolean | EventListener | CSSStyleDeclaration | void;
 
 export type Ref<T extends Text | HTMLElement> = { ref: T | undefined };
 export type Computed<T> = { value: T };
@@ -13,51 +18,42 @@ export type State<T extends object> = T & {
     __originalObject?: T;
 };
 
-export interface SpecialAttributes {
-    key?: string | number | (() => string | number);
-    ref?: Ref<Text | HTMLElement>;
-}
-
-export type Attributes = Record<string, any> & SpecialAttributes;
-
-export interface TextComponent {
-    type: 'textnode';
-    attrs: SpecialAttributes;
-    children: string;
-    errorBoundaryRendered?: boolean;
-}
-
-export type OnUnmountHook = (() => void) | undefined;
-export type OnMountHook = (() => void) | (() => OnMountHook) | undefined;
+export type OnMountHook = (() => void) | (() => () => void) | undefined;
 export type LifecycleHook = { value: OnMountHook };
 
+/** Result of `e(...)` */
 export interface DefinedComponent {
-    type: string | (() => string);
+    type: Reactive<string>;
     attrs: any;
     children: any;
-
     lifecycleHook: LifecycleHook;
     with: (cb: OnMountHook) => DefinedComponent;
 }
 
-export type Component = string | DefinedComponent | (() => DefinedComponent) | (() => Falsy);
+/** Anything that can be rendered as a child */
+export type Component = string | DefinedComponent | (() => DefinedComponent | string | Falsy);
 
-export type ErrorBoundaryComponent = (e: Error) => string | DefinedComponent | StaticComponent | Falsy;
+export type ErrorBoundaryComponent = (e: Error) => Component | Falsy;
 
-export interface StaticComponent {
-    type: string;
-    attrs: Attributes;
-    children: Array<Component>;
+/** A component with its reactive parts evaluated (or, before resolving, not yet) */
+export interface Spec {
+    type: any;
+    attrs: any;
+    children: any;
+    /** set when the error boundary is rendered in place of the component */
     errorBoundaryRendered?: boolean;
 }
 
-export type ParentDescriptor = ComponentDescriptor;
+export interface TextComponent extends Spec {
+    type: 'textnode';
+    children: string;
+}
 
 export interface ComponentDescriptor {
     id: string;
     // dynamic - component can appear and disappear and require marker comment
     type: 'dynamic' | 'static';
-    parent: ParentDescriptor;
+    parent: ComponentDescriptor;
     node: any;
     markerNode?: Comment;
     component: any;
@@ -68,49 +64,23 @@ export interface ComponentDescriptor {
     bindings: Binding[];
     lifecycleHook: {
         onMount?: OnMountHook;
-        onUnmount?: OnUnmountHook;
+        onUnmount?: () => void;
     };
 }
 
-interface BaseBinding {
+interface BaseBinding<T extends string> {
+    /** owner: descriptor id, or a unique id for computed values */
     id: string;
+    type: T;
     symbol: symbol;
     key: string;
     updateFunction: () => void;
 }
-export interface ComponentBinding extends BaseBinding {
-    type: 'component';
-    descriptor: ComponentDescriptor;
-}
-export interface TypeBinding extends BaseBinding {
-    type: 'type';
-    descriptor: ComponentDescriptor;
-}
-export interface AttributesBinding extends BaseBinding {
-    type: 'attributes';
-    descriptor: ComponentDescriptor;
-}
-export interface AttributeBinding extends BaseBinding {
-    type: 'attribute';
-    attributeName: string;
-    descriptor: ComponentDescriptor;
-}
-export interface ChildrenBinding extends BaseBinding {
-    type: 'children';
-    descriptor: ComponentDescriptor;
-}
-export interface ComputedValueBinding extends BaseBinding {
-    type: 'computed_value';
-}
 
 export type Binding =
-    | ComponentBinding
-    | TypeBinding
-    | AttributesBinding
-    | AttributeBinding
-    | ChildrenBinding
-    | ComputedValueBinding;
+    | (BaseBinding<'component' | 'type' | 'attributes' | 'children'> & { descriptor: ComponentDescriptor })
+    | (BaseBinding<'attribute'> & { descriptor: ComponentDescriptor; attributeName: string })
+    | BaseBinding<'computed_value'>;
 
 export type UpdateType = Binding['type'];
-export type ObjUpdatesMap = Record<string, Binding[]>;
-export type UpdatesMap = Map<symbol, ObjUpdatesMap>;
+export type ComputedValueBinding = Extract<Binding, { type: 'computed_value' }>;

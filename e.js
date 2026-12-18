@@ -6,60 +6,42 @@
   var DEFAULT_KEY = "e:key";
 
   // src/h.ts
-  function e(...args) {
+  var isEComponent = (value) => typeof value === "object" && !!value[E_COMPONENT_KEY];
+  function parseArgs(rest) {
+    if (rest.length === 0)
+      return { attrs: {}, children: [] };
+    if (rest.length === 1) {
+      const [arg] = rest;
+      if (isEComponent(arg))
+        return { attrs: {}, children: [arg] };
+      if (typeof arg === "object" && !Array.isArray(arg))
+        return { attrs: arg, children: [] };
+      return { attrs: undefined, children: arg };
+    }
+    const [attrs, children] = rest;
+    const isList = Array.isArray(children) || typeof children === "function";
+    return { attrs, children: isList ? children : [children] };
+  }
+  function e(type, ...rest) {
     const lifecycleHook = { value: undefined };
+    const { attrs, children } = parseArgs(rest);
     const component = {
-      lifecycleHook
-    };
-    component.with = (h) => {
-      lifecycleHook.value = h;
-      return component;
-    };
-    Object.defineProperty(component, E_COMPONENT_KEY, {
-      configurable: false,
-      enumerable: false,
-      value: true,
-      writable: false
-    });
-    component.type = args[0];
-    if (args.length === 1) {
-      component.attrs = {};
-      component.children = [];
-      return component;
-    }
-    if (args.length === 2) {
-      const secondArgumentsIsObject = typeof args[1] === "object" && !Array.isArray(args[1]);
-      const isComponent = typeof args[1] === "object" && !!args[1][E_COMPONENT_KEY];
-      if (isComponent) {
-        component.attrs = {};
-        component.children = [args[1]];
-      } else if (secondArgumentsIsObject) {
-        component.attrs = args[1];
-        component.children = [];
-      } else {
-        if (!Array.isArray(args[1]) && typeof args[1] !== "function") {
-          component.children = [args[1]];
-        }
-        component.children = args[1];
+      lifecycleHook,
+      type,
+      attrs,
+      children,
+      with: (hook) => {
+        lifecycleHook.value = hook;
+        return component;
       }
-      return component;
-    }
-    component.attrs = args[1];
-    component.children = args[2];
-    if (!Array.isArray(component.children) && typeof component.children !== "function") {
-      component.children = [component.children];
-    }
+    };
+    Object.defineProperty(component, E_COMPONENT_KEY, { value: true });
     return component;
   }
   function errb(component, recoverComponent) {
     if (typeof component !== "function")
       return;
-    Object.defineProperty(component, ERR_BOUNDARY_KEY, {
-      value: recoverComponent,
-      enumerable: false,
-      writable: false,
-      configurable: false
-    });
+    Object.defineProperty(component, ERR_BOUNDARY_KEY, { value: recoverComponent });
     return component;
   }
   function r() {

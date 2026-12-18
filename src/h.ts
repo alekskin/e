@@ -1,55 +1,40 @@
 import type { Component, DefinedComponent, LifecycleHook, Ref } from './types';
 import { E_COMPONENT_KEY, ERR_BOUNDARY_KEY } from './constants';
 
-export function e(...args: any[]): DefinedComponent {
+const isEComponent = (value: any): boolean => typeof value === 'object' && !!value[E_COMPONENT_KEY];
+
+/** Supported forms: e(type), e(type, attrs), e(type, children), e(type, attrs, children) */
+function parseArgs(rest: any[]): { attrs: any; children: any } {
+    if (rest.length === 0) return { attrs: {}, children: [] };
+
+    if (rest.length === 1) {
+        const [arg] = rest;
+        if (isEComponent(arg)) return { attrs: {}, children: [arg] };
+        if (typeof arg === 'object' && !Array.isArray(arg)) return { attrs: arg, children: [] };
+        return { attrs: undefined, children: arg };
+    }
+
+    const [attrs, children] = rest;
+    const isList = Array.isArray(children) || typeof children === 'function';
+    return { attrs, children: isList ? children : [children] };
+}
+
+/** Creates an element definition */
+export function e(type: DefinedComponent['type'], ...rest: any[]): DefinedComponent {
     const lifecycleHook: LifecycleHook = { value: undefined };
-    const component = {
+    const { attrs, children } = parseArgs(rest);
+
+    const component: DefinedComponent = {
         lifecycleHook,
-    } as DefinedComponent;
-    component.with = (h) => {
-        lifecycleHook.value = h;
-        return component;
+        type,
+        attrs,
+        children,
+        with: (hook) => {
+            lifecycleHook.value = hook;
+            return component;
+        },
     };
-
-    Object.defineProperty(component, E_COMPONENT_KEY, {
-        configurable: false,
-        enumerable: false,
-        value: true,
-        writable: false,
-    });
-
-    component.type = args[0];
-
-    if (args.length === 1) {
-        component.attrs = {};
-        component.children = [];
-        return component;
-    }
-
-    if (args.length === 2) {
-        const secondArgumentsIsObject = typeof args[1] === 'object' && !Array.isArray(args[1]);
-        const isComponent = typeof args[1] === 'object' && !!args[1][E_COMPONENT_KEY];
-        if (isComponent) {
-            component.attrs = {};
-            component.children = [args[1]];
-        } else if (secondArgumentsIsObject) {
-            component.attrs = args[1];
-            component.children = [];
-        } else {
-            if (!Array.isArray(args[1]) && typeof args[1] !== 'function') {
-                component.children = [args[1]];
-            }
-            component.children = args[1];
-        }
-        return component;
-    }
-
-    component.attrs = args[1];
-    component.children = args[2];
-
-    if (!Array.isArray(component.children) && typeof component.children !== 'function') {
-        component.children = [component.children];
-    }
+    Object.defineProperty(component, E_COMPONENT_KEY, { value: true });
 
     return component;
 }
@@ -58,12 +43,7 @@ export function e(...args: any[]): DefinedComponent {
 export function errb(component: Component, recoverComponent: Component) {
     if (typeof component !== 'function') return;
 
-    Object.defineProperty(component, ERR_BOUNDARY_KEY, {
-        value: recoverComponent,
-        enumerable: false,
-        writable: false,
-        configurable: false,
-    });
+    Object.defineProperty(component, ERR_BOUNDARY_KEY, { value: recoverComponent });
 
     return component;
 }

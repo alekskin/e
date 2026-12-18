@@ -1,9 +1,9 @@
-import type { ComponentDescriptor } from '../types';
+import type { ComponentDescriptor, Spec } from '../types';
 import { ROOT_DESCRIPTOR_ID } from '../constants';
 import { assert } from '../utils';
 import { createElement, isComponent } from './dom';
 import { render } from './render';
-import { insertNode, normalizeChildren, resolveSpec, specOf, unbound, type Spec } from './spec';
+import { insertNode, normalizeChildren, resolveSpec, specOf, unbound } from './spec';
 import * as debug from '../debug';
 
 export function withErrorBoundary<A extends any[]>(

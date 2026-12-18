@@ -1,4 +1,4 @@
-import type { Component, ComponentDescriptor, StaticComponent, TextComponent } from '../types';
+import type { Component, ComponentDescriptor } from '../types';
 import { DEFAULT_KEY } from '../constants';
 import { unbindAndDelete } from '../render/unmount';
 
@@ -15,7 +15,7 @@ export function childrenToKeys(children: Array<Component>): Array<string | numbe
     return keys;
 }
 
-function getKeyFromAttributes(comp: Component | TextComponent | StaticComponent | void): string | number {
+function getKeyFromAttributes(comp: Component | void): string | number {
     const component: any = typeof comp === 'function' ? comp() : comp;
 
     if (!component) return DEFAULT_KEY;

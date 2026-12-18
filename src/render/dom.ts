@@ -1,7 +1,7 @@
-import type { DefinedComponent, Falsy, Ref, StaticComponent, TextComponent } from '../types';
+import type { DefinedComponent, Falsy, Ref, Spec, TextComponent } from '../types';
 import * as debug from '../debug';
 
-export function isTextComponent(component: StaticComponent | TextComponent): component is TextComponent {
+export function isTextComponent(component: Spec): component is TextComponent {
     return component.type === 'textnode';
 }
 
@@ -56,7 +56,7 @@ export function setOrUpdateAttribute(node: HTMLElement | Text, attribute: string
     else node.removeAttribute(attribute);
 }
 
-export function createElement(component: StaticComponent | TextComponent): Text | HTMLElement {
+export function createElement(component: Spec): Text | HTMLElement {
     const refObj = component?.attrs?.ref;
     debug.log('refObj', refObj);
 
