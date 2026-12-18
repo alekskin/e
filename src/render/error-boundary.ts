@@ -1,8 +1,9 @@
-import type { ComponentDescriptor, ParentDescriptor, StaticComponent, TextComponent } from '../types';
+import type { ComponentDescriptor } from '../types';
 import { ROOT_DESCRIPTOR_ID } from '../constants';
 import { assert } from '../utils';
 import { createElement, isComponent } from './dom';
 import { render } from './render';
+import { insertNode, normalizeChildren, resolveSpec, specOf, unbound, type Spec } from './spec';
 import * as debug from '../debug';
 
 export function withErrorBoundary<A extends any[]>(
@@ -25,6 +26,39 @@ export function withErrorBoundary<A extends any[]>(
     };
 }
 
+/** Resolves a component without subscribing to state. Returns undefined for falsy function results */
+function resolveDetached(component: any): Spec | undefined {
+    let value = component;
+    if (typeof value === 'function') {
+        value = value();
+        if (!isComponent(value)) return undefined;
+    }
+    return resolveSpec(specOf(value), unbound);
+}
+
+type DetachedResult = { rendered?: Spec; node?: Node };
+
+/** Renders a component tree without descriptors or bindings (error boundary content) */
+function renderDetached(component: any, parentNode: Node, marker?: Comment): DetachedResult {
+    debug.group('Unbinded component');
+    const spec = resolveDetached(component);
+    if (!spec) {
+        debug.groupEnd();
+        return { rendered: undefined, node: undefined };
+    }
+
+    const node = createElement(spec);
+    if (spec.type !== 'textnode') {
+        const children = normalizeChildren(spec);
+        assert(Array.isArray(children), `Children of ${spec.type} should be an array`);
+        spec.children = children.map((child) => renderDetached(child, node).rendered).filter(Boolean);
+    }
+
+    insertNode(parentNode, node, marker);
+    debug.groupEnd();
+    return { rendered: spec, node };
+}
+
 export function renderErrorBoundary(descriptor: ComponentDescriptor, err: Error) {
     debug.group('Render error boundary');
     debug.log('descriptor', descriptor, err);
@@ -33,145 +67,60 @@ export function renderErrorBoundary(descriptor: ComponentDescriptor, err: Error)
 
     if (descriptor.parent.node.contains(descriptor.node)) {
         descriptor.parent.node.removeChild(descriptor.node);
-        debug.log('removing child', descriptor.parent.node, descriptor.node);
     }
 
     descriptor.node = undefined;
     descriptor.rendered = undefined;
 
-    const renderResult = renderUnbindedComponent(
+    const result = renderDetached(
         descriptor.errorBoundaryComponent(err),
         descriptor.parent.node,
         descriptor.markerNode,
     );
 
-    descriptor.rendered = { ...renderResult.rendered, errorBoundaryRendered: true };
-    descriptor.node = renderResult.node;
+    descriptor.rendered = { ...result.rendered, errorBoundaryRendered: true };
+    descriptor.node = result.node;
 }
 
-const renderUnbinded = withErrorBoundary((descriptor: ComponentDescriptor, component?: any) => {
+/** Renders the descriptor's component again, reusing the existing descriptor tree, without new subscriptions */
+const rerenderDetached = withErrorBoundary((descriptor: ComponentDescriptor, component?: any) => {
     debug.group('Unbinded component', descriptor);
     if (component) descriptor.component = component;
-    let rendered: any = undefined;
 
-    if (typeof descriptor.component === 'function') {
-        debug.log('its a function btw');
-
-        const result = descriptor.component();
-
-        if (!isComponent(result)) {
-            debug.log('its not a component');
-            debug.groupEnd();
-            return { rendered: undefined, node: undefined };
-        }
-
-        if (typeof result === 'string') {
-            debug.log('its resulted as textnode', result);
-            rendered = {
-                type: 'textnode',
-                attrs: {},
-                children: result,
-            } as TextComponent;
-        } else {
-            debug.log('its resulted as component', result);
-            rendered = {
-                type: result.type,
-                attrs: result.attrs || {},
-                children: result.children,
-            };
-        }
-    } else if (typeof descriptor.component === 'string') {
-        debug.log('its a string', descriptor.component);
-        rendered = {
-            type: 'textnode',
-            attrs: {},
-            children: descriptor.component,
-        } as TextComponent;
-    } else {
-        rendered = {
-            type: descriptor.component.type,
-            attrs: descriptor.component.attrs || {},
-            children: descriptor.component.children,
-        };
-        debug.log('component rendered', rendered);
-    }
-
-    if (typeof rendered.type === 'function') {
-        debug.log('eval type');
-        rendered.type = rendered.type();
-    }
-    if (typeof rendered.attrs === 'function') {
-        debug.log('eval attrs');
-        rendered.attrs = rendered.attrs();
-    }
-    if (typeof rendered.children === 'function') {
-        debug.log('eval children');
-        rendered.children = rendered.children();
-    }
-
-    // attrs
-    // copy object, otherwise changes affect component
-    rendered.attrs = { ...rendered.attrs };
-
-    for (const attr in rendered.attrs) {
-        if (typeof rendered.attrs[attr] === 'function' && !attr.startsWith('on')) {
-            rendered.attrs[attr] = rendered.attrs[attr]();
-        }
-    }
-
-    assert(typeof rendered.type !== 'function', 'Cannot proceed with function type');
-    assert(!!rendered.type, 'Cannot render nullish element');
-    assert(typeof rendered.attrs !== 'function', 'Cannot proceed with function attributes');
-    assert(typeof rendered.children !== 'function', 'Cannot proceed with function children');
-    if (rendered.attrs) {
-        assert(Object.keys(rendered.attrs).every((k) => k.startsWith('on') || typeof rendered.attrs[k] !== 'function'));
+    const spec = resolveDetached(descriptor.component);
+    if (!spec) {
+        debug.groupEnd();
+        return;
     }
 
     const oldNode = descriptor.node;
     if (document.body.contains(oldNode)) oldNode.parentNode.removeChild(oldNode);
+    descriptor.node = createElement(spec);
 
-    descriptor.node = createElement(rendered);
-    const children = [];
-
-    if (rendered.type !== 'textnode') {
-        if (typeof rendered.children === 'string') {
-            rendered.children = [rendered.children];
-        }
-        debug.log(
-            'rendering children',
-            rendered.children.map((x) => x),
-            descriptor.children.map((x) => x),
-        );
+    if (spec.type !== 'textnode') {
+        const children = normalizeChildren(spec);
         // >=, because during rerender, descriptor's children could be unbinded and deleted first
         // and then, during new render, error could be thrown, which will leave children size 0
-        assert(rendered.children.length >= descriptor.children.length, 'Children size is different');
-        assert(Array.isArray(rendered.children), `Children of ${rendered.type} should be an array`);
-        for (let i = 0; i < rendered.children.length; i++) {
+        assert(children.length >= descriptor.children.length, 'Children size is different');
+        assert(Array.isArray(children), `Children of ${spec.type} should be an array`);
+        for (let i = 0; i < children.length; i++) {
             const child = descriptor.children[i];
             if (!child) {
-                render(rendered.children[i], descriptor as ParentDescriptor, {
-                    appendImmediately: true,
-                });
-            } else {
-                if (child.type === 'dynamic') {
-                    delete child.markerNode;
-                    child.markerNode = new Comment(child.id);
-                    descriptor.node.appendChild(child.markerNode);
-                }
-                renderUnbinded(child, rendered.children[i]);
+                render(children[i], descriptor, { appendImmediately: true });
+                continue;
             }
+            if (child.type === 'dynamic') {
+                child.markerNode = new Comment(child.id);
+                descriptor.node.appendChild(child.markerNode);
+            }
+            rerenderDetached(child, children[i]);
         }
-        rendered.children = children;
+        // QUIRK (kept): rendered children list is left empty here
+        spec.children = [];
     }
-    descriptor.rendered = rendered as TextComponent | StaticComponent;
+    descriptor.rendered = spec;
 
-    debug.log('about to insert', descriptor.id, descriptor.node, descriptor.markerNode);
-    if (descriptor.markerNode) {
-        descriptor.parent.node.insertBefore(descriptor.node, descriptor.markerNode);
-    } else {
-        descriptor.parent.node.appendChild(descriptor.node);
-    }
-
+    insertNode(descriptor.parent.node, descriptor.node, descriptor.markerNode);
     debug.groupEnd();
 });
 
@@ -184,13 +133,12 @@ export function recoverComponent(descriptor: ComponentDescriptor) {
     if (hasParentCaughtError(descriptor)) return;
 
     if (document.body.contains(descriptor.node)) {
-        debug.log('Removing error boundary component');
         descriptor.node.parentNode.removeChild(descriptor.node);
     }
 
     descriptor.node = undefined;
     descriptor.rendered = undefined;
-    renderUnbinded(descriptor);
+    rerenderDetached(descriptor);
 
     debug.groupEnd();
 }
@@ -202,105 +150,4 @@ export function hasParentCaughtError(descriptor: ComponentDescriptor): boolean {
         cur = cur.parent;
     }
     return false;
-}
-
-type RenderResult = { rendered?: StaticComponent; node?: HTMLElement };
-
-function renderUnbindedComponent(component: any, parentNode: HTMLElement, marker?: Comment | void): RenderResult {
-    debug.group('Unbinded component');
-    let rendered: any = undefined;
-
-    if (typeof component === 'function') {
-        debug.log('its a function btw');
-
-        const result = component();
-
-        if (!isComponent(result)) {
-            debug.log('its not a component');
-            debug.groupEnd();
-            return { rendered: undefined, node: undefined };
-        }
-
-        if (typeof result === 'string') {
-            debug.log('its resulted as textnode', result);
-            rendered = {
-                type: 'textnode',
-                attrs: {},
-                children: result,
-            } as TextComponent;
-        } else {
-            debug.log('its resulted as component', result);
-            rendered = {
-                type: result.type,
-                attrs: result.attrs || {},
-                children: result.children,
-            };
-        }
-    } else if (typeof component === 'string') {
-        debug.log('its a string', component);
-        rendered = {
-            type: 'textnode',
-            attrs: {},
-            children: component,
-        } as TextComponent;
-    } else {
-        rendered = {
-            type: component.type,
-            attrs: component.attrs || {},
-            children: component.children,
-        };
-        debug.log('component rendered', rendered);
-    }
-
-    if (typeof rendered.type === 'function') {
-        debug.log('eval type');
-        rendered.type = rendered.type();
-    }
-    if (typeof rendered.attrs === 'function') {
-        debug.log('eval attrs');
-        rendered.attrs = rendered.attrs();
-    }
-    if (typeof rendered.children === 'function') {
-        debug.log('eval children');
-        rendered.children = rendered.children();
-    }
-
-    // attrs
-    // copy object, otherwise changes affect component
-    rendered.attrs = { ...rendered.attrs };
-
-    for (const attr in rendered.attrs) {
-        if (typeof rendered.attrs[attr] === 'function' && !attr.startsWith('on')) {
-            rendered.attrs[attr] = rendered.attrs[attr]();
-        }
-    }
-
-    assert(typeof rendered.type !== 'function', 'Cannot proceed with function type');
-    assert(!!rendered.type, 'Cannot render nullish element');
-    assert(typeof rendered.attrs !== 'function', 'Cannot proceed with function attributes');
-    assert(typeof rendered.children !== 'function', 'Cannot proceed with function children');
-    if (rendered.attrs) {
-        assert(Object.keys(rendered.attrs).every((k) => k.startsWith('on') || typeof rendered.attrs[k] !== 'function'));
-    }
-
-    const node = createElement(rendered) as HTMLElement;
-    const children = [];
-
-    if (rendered.type !== 'textnode') {
-        if (typeof rendered.children === 'string') {
-            rendered.children = [rendered.children];
-        }
-        debug.log('rendering children', rendered.children);
-        assert(Array.isArray(rendered.children), `Children of ${rendered.type} should be an array`);
-        for (const child of rendered.children) {
-            const res = renderUnbindedComponent(child, node);
-            if (res.rendered) children.push(res.rendered);
-        }
-        rendered.children = children;
-    }
-
-    if (marker) parentNode.insertBefore(node, marker);
-    else parentNode.appendChild(node);
-    debug.groupEnd();
-    return { rendered: rendered as StaticComponent, node };
 }

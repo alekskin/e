@@ -445,6 +445,61 @@
     return node;
   }
 
+  // src/render/spec.ts
+  var bound = (descriptor) => (fn, type, attributeName) => evalAndBindUpdate(descriptor, fn, type, attributeName);
+  var unbound = (fn) => fn();
+  var isReactiveAttr = (name, value) => typeof value === "function" && !name.startsWith("on");
+  function textSpec(text) {
+    return { type: "textnode", attrs: {}, children: text };
+  }
+  function specOf(value) {
+    if (typeof value === "string")
+      return textSpec(value);
+    return { type: value.type, attrs: value.attrs, children: value.children };
+  }
+  function evaluateAttrs(attrs, evaluate) {
+    for (const attr in attrs) {
+      if (isReactiveAttr(attr, attrs[attr])) {
+        attrs[attr] = evaluate(attrs[attr], "attribute", attr);
+      }
+    }
+  }
+  function resolveSpec(spec, evaluate, options = {}) {
+    if (typeof spec.type === "function")
+      spec.type = evaluate(spec.type, "type");
+    if (typeof spec.attrs === "function")
+      spec.attrs = evaluate(spec.attrs, "attributes");
+    if (typeof spec.children === "function") {
+      spec.children = evaluate(spec.children, "children");
+      if (options.childrenFallback)
+        spec.children = spec.children || [];
+    }
+    if (spec.attrs || !options.lenient) {
+      spec.attrs = { ...spec.attrs };
+      evaluateAttrs(spec.attrs, evaluate);
+    }
+    assert(typeof spec.type !== "function", "Cannot proceed with function type");
+    if (!options.lenient)
+      assert(!!spec.type, "Cannot render nullish element");
+    assert(typeof spec.attrs !== "function", "Cannot proceed with function attributes");
+    assert(typeof spec.children !== "function", "Cannot proceed with function children");
+    if (spec.attrs) {
+      assert(Object.keys(spec.attrs).every((k) => !isReactiveAttr(k, spec.attrs[k])));
+    }
+    return spec;
+  }
+  function normalizeChildren(spec) {
+    if (typeof spec.children === "string")
+      spec.children = [spec.children];
+    return spec.children;
+  }
+  function insertNode(parentNode, node, marker) {
+    if (marker)
+      parentNode.insertBefore(node, marker);
+    else
+      parentNode.appendChild(node);
+  }
+
   // src/render/error-boundary.ts
   function withErrorBoundary(fn) {
     return function(descriptor, ...args) {
@@ -462,6 +517,32 @@
       }
     };
   }
+  function resolveDetached(component) {
+    let value = component;
+    if (typeof value === "function") {
+      value = value();
+      if (!isComponent(value))
+        return;
+    }
+    return resolveSpec(specOf(value), unbound);
+  }
+  function renderDetached(component, parentNode, marker) {
+    group("Unbinded component");
+    const spec = resolveDetached(component);
+    if (!spec) {
+      groupEnd();
+      return { rendered: undefined, node: undefined };
+    }
+    const node = createElement(spec);
+    if (spec.type !== "textnode") {
+      const children = normalizeChildren(spec);
+      assert(Array.isArray(children), `Children of ${spec.type} should be an array`);
+      spec.children = children.map((child) => renderDetached(child, node).rendered).filter(Boolean);
+    }
+    insertNode(parentNode, node, marker);
+    groupEnd();
+    return { rendered: spec, node };
+  }
   function renderErrorBoundary(descriptor, err) {
     group("Render error boundary");
     log("descriptor", descriptor, err);
@@ -469,118 +550,46 @@
     assert(typeof descriptor.errorBoundaryComponent === "function", "Cannot render absent error boundary");
     if (descriptor.parent.node.contains(descriptor.node)) {
       descriptor.parent.node.removeChild(descriptor.node);
-      log("removing child", descriptor.parent.node, descriptor.node);
     }
     descriptor.node = undefined;
     descriptor.rendered = undefined;
-    const renderResult = renderUnbindedComponent(descriptor.errorBoundaryComponent(err), descriptor.parent.node, descriptor.markerNode);
-    descriptor.rendered = { ...renderResult.rendered, errorBoundaryRendered: true };
-    descriptor.node = renderResult.node;
+    const result = renderDetached(descriptor.errorBoundaryComponent(err), descriptor.parent.node, descriptor.markerNode);
+    descriptor.rendered = { ...result.rendered, errorBoundaryRendered: true };
+    descriptor.node = result.node;
   }
-  var renderUnbinded = withErrorBoundary((descriptor, component) => {
+  var rerenderDetached = withErrorBoundary((descriptor, component) => {
     group("Unbinded component", descriptor);
     if (component)
       descriptor.component = component;
-    let rendered = undefined;
-    if (typeof descriptor.component === "function") {
-      log("its a function btw");
-      const result = descriptor.component();
-      if (!isComponent(result)) {
-        log("its not a component");
-        groupEnd();
-        return { rendered: undefined, node: undefined };
-      }
-      if (typeof result === "string") {
-        log("its resulted as textnode", result);
-        rendered = {
-          type: "textnode",
-          attrs: {},
-          children: result
-        };
-      } else {
-        log("its resulted as component", result);
-        rendered = {
-          type: result.type,
-          attrs: result.attrs || {},
-          children: result.children
-        };
-      }
-    } else if (typeof descriptor.component === "string") {
-      log("its a string", descriptor.component);
-      rendered = {
-        type: "textnode",
-        attrs: {},
-        children: descriptor.component
-      };
-    } else {
-      rendered = {
-        type: descriptor.component.type,
-        attrs: descriptor.component.attrs || {},
-        children: descriptor.component.children
-      };
-      log("component rendered", rendered);
-    }
-    if (typeof rendered.type === "function") {
-      log("eval type");
-      rendered.type = rendered.type();
-    }
-    if (typeof rendered.attrs === "function") {
-      log("eval attrs");
-      rendered.attrs = rendered.attrs();
-    }
-    if (typeof rendered.children === "function") {
-      log("eval children");
-      rendered.children = rendered.children();
-    }
-    rendered.attrs = { ...rendered.attrs };
-    for (const attr in rendered.attrs) {
-      if (typeof rendered.attrs[attr] === "function" && !attr.startsWith("on")) {
-        rendered.attrs[attr] = rendered.attrs[attr]();
-      }
-    }
-    assert(typeof rendered.type !== "function", "Cannot proceed with function type");
-    assert(!!rendered.type, "Cannot render nullish element");
-    assert(typeof rendered.attrs !== "function", "Cannot proceed with function attributes");
-    assert(typeof rendered.children !== "function", "Cannot proceed with function children");
-    if (rendered.attrs) {
-      assert(Object.keys(rendered.attrs).every((k) => k.startsWith("on") || typeof rendered.attrs[k] !== "function"));
+    const spec = resolveDetached(descriptor.component);
+    if (!spec) {
+      groupEnd();
+      return;
     }
     const oldNode = descriptor.node;
     if (document.body.contains(oldNode))
       oldNode.parentNode.removeChild(oldNode);
-    descriptor.node = createElement(rendered);
-    const children = [];
-    if (rendered.type !== "textnode") {
-      if (typeof rendered.children === "string") {
-        rendered.children = [rendered.children];
-      }
-      log("rendering children", rendered.children.map((x) => x), descriptor.children.map((x) => x));
-      assert(rendered.children.length >= descriptor.children.length, "Children size is different");
-      assert(Array.isArray(rendered.children), `Children of ${rendered.type} should be an array`);
-      for (let i = 0;i < rendered.children.length; i++) {
+    descriptor.node = createElement(spec);
+    if (spec.type !== "textnode") {
+      const children = normalizeChildren(spec);
+      assert(children.length >= descriptor.children.length, "Children size is different");
+      assert(Array.isArray(children), `Children of ${spec.type} should be an array`);
+      for (let i = 0;i < children.length; i++) {
         const child = descriptor.children[i];
         if (!child) {
-          render(rendered.children[i], descriptor, {
-            appendImmediately: true
-          });
-        } else {
-          if (child.type === "dynamic") {
-            delete child.markerNode;
-            child.markerNode = new Comment(child.id);
-            descriptor.node.appendChild(child.markerNode);
-          }
-          renderUnbinded(child, rendered.children[i]);
+          render(children[i], descriptor, { appendImmediately: true });
+          continue;
         }
+        if (child.type === "dynamic") {
+          child.markerNode = new Comment(child.id);
+          descriptor.node.appendChild(child.markerNode);
+        }
+        rerenderDetached(child, children[i]);
       }
-      rendered.children = children;
+      spec.children = [];
     }
-    descriptor.rendered = rendered;
-    log("about to insert", descriptor.id, descriptor.node, descriptor.markerNode);
-    if (descriptor.markerNode) {
-      descriptor.parent.node.insertBefore(descriptor.node, descriptor.markerNode);
-    } else {
-      descriptor.parent.node.appendChild(descriptor.node);
-    }
+    descriptor.rendered = spec;
+    insertNode(descriptor.parent.node, descriptor.node, descriptor.markerNode);
     groupEnd();
   });
   function recoverComponent(descriptor) {
@@ -589,12 +598,11 @@
     if (hasParentCaughtError(descriptor))
       return;
     if (document.body.contains(descriptor.node)) {
-      log("Removing error boundary component");
       descriptor.node.parentNode.removeChild(descriptor.node);
     }
     descriptor.node = undefined;
     descriptor.rendered = undefined;
-    renderUnbinded(descriptor);
+    rerenderDetached(descriptor);
     groupEnd();
   }
   function hasParentCaughtError(descriptor) {
@@ -606,93 +614,41 @@
     }
     return false;
   }
-  function renderUnbindedComponent(component, parentNode, marker) {
-    group("Unbinded component");
-    let rendered = undefined;
-    if (typeof component === "function") {
-      log("its a function btw");
-      const result = component();
-      if (!isComponent(result)) {
-        log("its not a component");
-        groupEnd();
-        return { rendered: undefined, node: undefined };
-      }
-      if (typeof result === "string") {
-        log("its resulted as textnode", result);
-        rendered = {
-          type: "textnode",
-          attrs: {},
-          children: result
-        };
-      } else {
-        log("its resulted as component", result);
-        rendered = {
-          type: result.type,
-          attrs: result.attrs || {},
-          children: result.children
-        };
-      }
-    } else if (typeof component === "string") {
-      log("its a string", component);
-      rendered = {
-        type: "textnode",
-        attrs: {},
-        children: component
-      };
-    } else {
-      rendered = {
-        type: component.type,
-        attrs: component.attrs || {},
-        children: component.children
-      };
-      log("component rendered", rendered);
+
+  // src/render/unmount.ts
+  function runMountHook(descriptor) {
+    if (typeof descriptor.lifecycleHook.onMount === "function") {
+      const result = descriptor.lifecycleHook.onMount();
+      if (typeof result === "function")
+        descriptor.lifecycleHook.onUnmount = result;
     }
-    if (typeof rendered.type === "function") {
-      log("eval type");
-      rendered.type = rendered.type();
+  }
+  function unbindAndDelete(descriptor, options) {
+    log("Unbind and delete", descriptor, descriptor.parent);
+    descriptor.bindings.forEach((binding) => {
+      if (!options.deleteComponentBinding && binding.type === "component")
+        return;
+      removeBinding(binding);
+    });
+    descriptor.bindings = descriptor.bindings.filter((b) => !options.deleteComponentBinding && b.type === "component");
+    if (options?.deleteMarker && descriptor.markerNode) {
+      descriptor.parent.node.removeChild(descriptor.markerNode);
+      delete descriptor.markerNode;
     }
-    if (typeof rendered.attrs === "function") {
-      log("eval attrs");
-      rendered.attrs = rendered.attrs();
+    for (const child of descriptor.children) {
+      unbindAndDelete(child, { deleteMarker: true, deleteComponentBinding: true });
     }
-    if (typeof rendered.children === "function") {
-      log("eval children");
-      rendered.children = rendered.children();
+    descriptor.children = [];
+    if (descriptor.parent.node.contains(descriptor.node)) {
+      descriptor.parent.node.removeChild(descriptor.node);
     }
-    rendered.attrs = { ...rendered.attrs };
-    for (const attr in rendered.attrs) {
-      if (typeof rendered.attrs[attr] === "function" && !attr.startsWith("on")) {
-        rendered.attrs[attr] = rendered.attrs[attr]();
-      }
+    if (descriptor.rendered && !isTextComponent(descriptor.rendered) && descriptor.rendered.attrs?.ref)
+      descriptor.rendered.attrs.ref.ref = undefined;
+    descriptor.node = undefined;
+    descriptor.rendered = undefined;
+    if (typeof descriptor.lifecycleHook.onUnmount === "function") {
+      descriptor.lifecycleHook.onUnmount();
     }
-    assert(typeof rendered.type !== "function", "Cannot proceed with function type");
-    assert(!!rendered.type, "Cannot render nullish element");
-    assert(typeof rendered.attrs !== "function", "Cannot proceed with function attributes");
-    assert(typeof rendered.children !== "function", "Cannot proceed with function children");
-    if (rendered.attrs) {
-      assert(Object.keys(rendered.attrs).every((k) => k.startsWith("on") || typeof rendered.attrs[k] !== "function"));
-    }
-    const node = createElement(rendered);
-    const children = [];
-    if (rendered.type !== "textnode") {
-      if (typeof rendered.children === "string") {
-        rendered.children = [rendered.children];
-      }
-      log("rendering children", rendered.children);
-      assert(Array.isArray(rendered.children), `Children of ${rendered.type} should be an array`);
-      for (const child of rendered.children) {
-        const res = renderUnbindedComponent(child, node);
-        if (res.rendered)
-          children.push(res.rendered);
-      }
-      rendered.children = children;
-    }
-    if (marker)
-      parentNode.insertBefore(node, marker);
-    else
-      parentNode.appendChild(node);
-    groupEnd();
-    return { rendered, node };
   }
 
   // src/update/reconcile.ts
@@ -794,168 +750,124 @@
   }
 
   // src/update/updates.ts
+  function recoverIfFailed(descriptor) {
+    if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
+      recoverComponent(descriptor);
+      return true;
+    }
+    return false;
+  }
+  function currentComponent(descriptor) {
+    return typeof descriptor.component === "function" ? descriptor.component() : descriptor.component;
+  }
   var componentUpdateFunction = withErrorBoundary((descriptor) => {
     group("[UPDATE] component");
     info("descriptor", descriptor);
     assert(typeof descriptor.component === "function", "Cannot perform update on non-function-component");
-    if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
-      recoverComponent(descriptor);
+    if (recoverIfFailed(descriptor))
       return;
-    }
     if (hasParentCaughtError(descriptor))
       return;
-    const rendered = typeof descriptor.component === "function" ? evalAndBindUpdate(descriptor, descriptor.component, "component") : descriptor.component;
+    const rendered = evalAndBindUpdate(descriptor, descriptor.component, "component");
     if (rendered && descriptor.rendered) {
-      if (typeof rendered === "string") {
-        if (isTextComponent(descriptor.rendered)) {
-          log("update text");
-          descriptor.rendered.children = rendered;
-          descriptor.node.data = rendered;
-          return;
-        } else {
-          log("render text instead of a component");
-          const textNode = new Text(rendered);
-          descriptor.parent.node.replaceChild(textNode, descriptor.node);
-          descriptor.node = textNode;
-          descriptor.rendered = {
-            type: "textnode",
-            attrs: {},
-            children: rendered
-          };
-        }
-      } else {
-        if (typeof descriptor.rendered === "string") {
-          log("Change from component to text");
-        } else {
-          log("Update component");
-        }
-        unbindAndDelete(descriptor, { deleteMarker: false });
-        renderAndBindConditional(descriptor, rendered);
+      if (typeof rendered === "string" && isTextComponent(descriptor.rendered)) {
+        descriptor.rendered.children = rendered;
+        descriptor.node.data = rendered;
+        return;
       }
-      groupEnd();
-      return;
-    }
-    if (rendered && !descriptor.rendered) {
-      log("Component appeared", "rendered:", { ...descriptor.rendered });
-      renderAndBindConditional(descriptor, rendered);
-      groupEnd();
-      return;
-    }
-    if (!rendered && descriptor.rendered) {
+      if (typeof rendered === "string") {
+        const textNode = new Text(rendered);
+        descriptor.parent.node.replaceChild(textNode, descriptor.node);
+        descriptor.node = textNode;
+        descriptor.rendered = textSpec(rendered);
+      } else {
+        unbindAndDelete(descriptor, { deleteMarker: false });
+        rerender(descriptor, rendered);
+      }
+    } else if (rendered) {
+      log("Component appeared");
+      rerender(descriptor, rendered);
+    } else if (descriptor.rendered) {
       log("Component removed");
       unbindAndDelete(descriptor, { deleteMarker: false });
-      groupEnd();
-      return;
     }
     groupEnd();
   });
   var typeUpdateFunction = withErrorBoundary((descriptor) => {
     group("[UPDATE] Type");
     assert(descriptor.rendered, "Cannot update type on falsy element");
-    if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
-      recoverComponent(descriptor);
+    if (recoverIfFailed(descriptor))
       return;
-    }
-    const component = typeof descriptor.component === "function" ? descriptor.component() : descriptor.component;
+    const component = currentComponent(descriptor);
     assert(Boolean(component), "Cannot perform type update on falsy component");
     assert(typeof component === "object", "Cannot perform type update on text node");
     assert(typeof component.type === "function", "Cannot update type with a static descriptor");
     const newType = component.type();
     if (newType === descriptor.rendered.type) {
-      log("Type didnt change");
       groupEnd();
       return;
     }
     const attributesRaw = typeof component.attrs === "function" ? component.attrs() : component.attrs;
     const attrs = { ...attributesRaw || {} };
-    for (const attr in attrs) {
-      if (typeof attrs[attr] === "function" && !attr.startsWith("on")) {
-        attrs[attr] = attrs[attr].call(attrs[attr]);
-      }
-    }
+    evaluateAttrs(attrs, unbound);
     const newElem = createElement({ type: newType, attrs, children: undefined });
     const prevElem = descriptor.node;
     newElem.replaceChildren(...prevElem.childNodes);
     descriptor.rendered.type = newType;
     descriptor.parent.node.replaceChild(newElem, prevElem);
     descriptor.node = newElem;
-    descriptor.children.forEach((d) => d.parent.node = newElem);
-    log("Type updated");
     groupEnd();
   });
   var attributesUpdateFunction = withErrorBoundary((descriptor) => {
     log("[UPDATE] Attributes", descriptor);
-    if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
-      recoverComponent(descriptor);
+    if (recoverIfFailed(descriptor))
       return;
-    }
-    const component = typeof descriptor.component === "function" ? descriptor.component() : descriptor.component;
-    if (!component) {
-      log("No component");
-      groupEnd();
+    const component = currentComponent(descriptor);
+    if (!component)
       return;
-    }
     assert(typeof component === "object", "Cannot update attributes on a text component");
     assert(typeof component.attrs === "function", "Cannot perform attributes updates for static attrs");
-    if (!descriptor.rendered) {
-      log("Nothing rendered");
-      groupEnd();
+    if (!descriptor.rendered)
       return;
-    }
     const newAttributes = {};
     for (const prevAttr of Object.keys(descriptor.rendered.attrs)) {
       newAttributes[prevAttr] = undefined;
     }
     Object.assign(newAttributes, component.attrs());
     for (const attr in newAttributes) {
-      if (typeof newAttributes[attr] === "function" && !attr.startsWith("on")) {
+      if (isReactiveAttr(attr, newAttributes[attr])) {
         newAttributes[attr] = evalAndBindUpdate(descriptor, newAttributes[attr], "attribute", attr);
       }
       if (newAttributes[attr] !== descriptor.rendered.attrs[attr]) {
-        log("Update attribute", attr);
         setOrUpdateAttribute(descriptor.node, attr, newAttributes[attr], descriptor.rendered.attrs[attr]);
         descriptor.rendered.attrs[attr] = newAttributes[attr];
       }
     }
-    groupEnd();
   });
   var attributeUpdateFunction = withErrorBoundary((descriptor, attribute) => {
     group("[UPDATE] Attribute", attribute, descriptor);
     assert(!!descriptor.rendered, "Cannot perform attribute update on non-existent component");
     assert(descriptor.rendered.type !== "textnode", "Cannot update attributes on a text component");
-    if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
-      recoverComponent(descriptor);
+    if (recoverIfFailed(descriptor))
       return;
-    }
-    const component = typeof descriptor.component === "function" ? descriptor.component() : descriptor.component;
+    const component = currentComponent(descriptor);
     assert(typeof component === "object", "Cannot update attributes on a plain or non-existent component");
     const attrs = typeof component.attrs === "function" ? component.attrs() : component.attrs;
     assert(typeof attrs[attribute] === "function", `Cannot perform static attribute "${attribute}" update`);
     const attributeValue = attrs[attribute]();
-    if (attributeValue === descriptor.rendered.attrs[attribute]) {
-      log("Attribute didnt change");
-      groupEnd();
-      return;
+    const prevValue = descriptor.rendered.attrs[attribute];
+    if (attributeValue !== prevValue) {
+      setOrUpdateAttribute(descriptor.node, attribute, attributeValue, prevValue);
+      descriptor.rendered.attrs[attribute] = attributeValue;
     }
-    setOrUpdateAttribute(descriptor.node, attribute, attributeValue, descriptor.rendered.attrs[attribute]);
-    descriptor.rendered.attrs[attribute] = attributeValue;
-    log("Attribute updated");
     groupEnd();
   });
   var childrenUpdateFunction = withErrorBoundary((descriptor) => {
     group("[UPDATE] Children", descriptor);
-    if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
-      recoverComponent(descriptor);
+    if (recoverIfFailed(descriptor))
       return;
-    }
-    const component = typeof descriptor.component === "function" ? descriptor.component() : descriptor.component;
-    if (!component) {
-      log("No component");
-      groupEnd();
-      return;
-    }
-    if (!descriptor.rendered) {
-      log("Nothing rendered");
+    const component = currentComponent(descriptor);
+    if (!component || !descriptor.rendered) {
       groupEnd();
       return;
     }
@@ -966,125 +878,52 @@
       newChildren = [newChildren];
     if (!newChildren)
       newChildren = [];
-    log("new children", newChildren);
-    log("prev children", descriptor.children.map((c) => c.rendered));
     const prevDescriptors = descriptor.children;
-    const prevDescriptorsKeys = childrenToKeys(descriptor.children.map((d) => d.component));
-    const newChildrenKeys = childrenToKeys(newChildren);
-    const prevDescriptorsByKey = prevDescriptors.reduce((m, d, i) => {
-      const key = prevDescriptorsKeys[i];
-      m.set(key, d);
-      return m;
-    }, new Map);
-    const newDescriptors = newChildren.map((nc, i) => {
-      const key = newChildrenKeys[i];
-      const prev = prevDescriptorsByKey.get(key);
-      if (prev)
-        return prev;
-      return render(nc, descriptor, { appendImmediately: false });
-    });
-    const oldOrder = prevDescriptors.map((descriptor, i) => ({ key: prevDescriptorsKeys[i], descriptor }));
-    const newOrder = newDescriptors.map((descriptor, i) => ({ key: newChildrenKeys[i], descriptor }));
-    updateChildrenOrder(descriptor, oldOrder, newOrder);
+    const prevKeys = childrenToKeys(prevDescriptors.map((d) => d.component));
+    const newKeys = childrenToKeys(newChildren);
+    const prevByKey = new Map(prevDescriptors.map((d, i) => [prevKeys[i], d]));
+    const newDescriptors = newChildren.map((child, i) => prevByKey.get(newKeys[i]) || render(child, descriptor, { appendImmediately: false }));
+    updateChildrenOrder(descriptor, prevDescriptors.map((d, i) => ({ key: prevKeys[i], descriptor: d })), newDescriptors.map((d, i) => ({ key: newKeys[i], descriptor: d })));
     descriptor.children = newDescriptors;
-    log("Children updated", prevDescriptors, newChildren);
     groupEnd();
   });
 
-  // src/render/render.ts
-  function unbindAndDelete(descriptor, options) {
-    log("Unbind and delete", descriptor, descriptor.parent);
-    descriptor.bindings.forEach((binding) => {
-      if (!options.deleteComponentBinding && binding.type === "component")
-        return;
-      removeBinding(binding);
-    });
-    descriptor.bindings = descriptor.bindings.filter((b) => !options.deleteComponentBinding && b.type === "component");
-    if (options?.deleteMarker && descriptor.markerNode) {
-      descriptor.parent.node.removeChild(descriptor.markerNode);
-      delete descriptor.markerNode;
-    }
-    for (const child of descriptor.children) {
-      unbindAndDelete(child, { deleteMarker: true, deleteComponentBinding: true });
-    }
-    descriptor.children = [];
-    if (descriptor.parent.node.contains(descriptor.node)) {
-      descriptor.parent.node.removeChild(descriptor.node);
-    }
-    if (descriptor.rendered && !isTextComponent(descriptor.rendered) && descriptor.rendered.attrs?.ref)
-      descriptor.rendered.attrs.ref.ref = undefined;
-    descriptor.node = undefined;
-    descriptor.rendered = undefined;
-    if (typeof descriptor.lifecycleHook.onUnmount === "function") {
-      descriptor.lifecycleHook.onUnmount();
-    }
+  // src/render/bind.ts
+  var UPDATERS = {
+    component: (d) => componentUpdateFunction(d),
+    type: (d) => typeUpdateFunction(d),
+    attributes: (d) => attributesUpdateFunction(d),
+    attribute: (d, attributeName) => attributeUpdateFunction(d, attributeName),
+    children: (d) => childrenUpdateFunction(d)
+  };
+  function createBinding(descriptor, type, symbol, key, attributeName) {
+    const update = UPDATERS[type];
+    if (!update)
+      throw new Error(`Unknown binding type: ${type}`);
+    const binding = {
+      id: descriptor.id,
+      type,
+      key,
+      symbol,
+      descriptor,
+      updateFunction: () => update(descriptor, attributeName)
+    };
+    if (binding.type === "attribute")
+      binding.attributeName = attributeName;
+    return binding;
   }
-  function renderAndBindConditional(descriptor, r) {
-    let rendered = undefined;
-    if (typeof r === "string") {
-      rendered = {
-        type: "textnode",
-        attrs: undefined,
-        children: r
-      };
-    } else {
-      rendered = {
-        type: r.type,
-        attrs: r.attrs,
-        children: r.children
-      };
-      if (!descriptor.lifecycleHook.onMount) {
-        descriptor.lifecycleHook.onMount = r.lifecycleHook.value;
-      }
+  function isBoundThroughAncestor(descriptor, bindings) {
+    for (let d = descriptor;d && d.id !== ROOT_DESCRIPTOR_ID; d = d.parent) {
+      if (bindings.some((b) => b.id === d.id))
+        return true;
     }
-    if (typeof rendered.type === "function") {
-      rendered.type = evalAndBindUpdate(descriptor, rendered.type, "type");
-    }
-    if (typeof rendered.attrs === "function") {
-      rendered.attrs = evalAndBindUpdate(descriptor, rendered.attrs, "attributes");
-    }
-    if (typeof rendered.children === "function") {
-      rendered.children = evalAndBindUpdate(descriptor, rendered.children, "children");
-    }
-    if (rendered.attrs) {
-      rendered.attrs = { ...rendered.attrs };
-      for (const attr in rendered.attrs) {
-        if (typeof rendered.attrs[attr] === "function" && !attr.startsWith("on")) {
-          rendered.attrs[attr] = evalAndBindUpdate(descriptor, rendered.attrs[attr], "attribute", attr);
-        }
-      }
-    }
-    assert(typeof rendered.type !== "function", "Cannot proceed with function type");
-    assert(typeof rendered.attrs !== "function", "Cannot proceed with function attributes");
-    assert(typeof rendered.children !== "function", "Cannot proceed with function children");
-    if (rendered.attrs) {
-      assert(Object.keys(rendered.attrs).every((k) => k.startsWith("on") || typeof rendered.attrs[k] !== "function"));
-    }
-    descriptor.rendered = rendered;
-    descriptor.node = createElement(descriptor.rendered);
-    if (rendered.type !== "textnode") {
-      if (typeof rendered.children === "string") {
-        rendered.children = [rendered.children];
-      }
-      assert(Array.isArray(rendered.children), `Children of ${rendered.type} should be an array`);
-      for (const child of rendered.children) {
-        descriptor.children.push(render(child, descriptor));
-      }
-    }
-    assert(!!descriptor.markerNode, "Cannot insert dynamic component without a marker");
-    descriptor.parent.node.insertBefore(descriptor.node, descriptor.markerNode);
-    if (typeof descriptor.lifecycleHook.onMount === "function") {
-      const result = descriptor.lifecycleHook.onMount();
-      if (typeof result === "function")
-        descriptor.lifecycleHook.onUnmount = result;
-    }
-    return descriptor;
+    return false;
   }
-  function evalAndBindUpdate(descriptor, update, type, arg0) {
+  function evalAndBindUpdate(descriptor, update, type, attributeName) {
     log("[EVAL]", descriptor, type);
     if (!descriptor)
-      warn("absent descriptor", update, type, arg0);
-    const buffer = startCapture();
+      warn("absent descriptor", update, type, attributeName);
+    const reads = startCapture();
     let err;
     let result;
     try {
@@ -1093,101 +932,21 @@
       err = e;
     }
     stopCapture();
-    for (const { key, symbol } of buffer) {
-      {
-        const propertyBindings = getBindings(type, symbol, key);
-        if (propertyBindings) {
-          const bindingExist = Boolean(propertyBindings.find((b) => b.id == descriptor.id && b.type === type && (b.type === "attribute" ? b.attributeName === arg0 : true)));
-          if (bindingExist) {
-            log("[EVAL]", "Binding exist", type, key);
-            continue;
-          }
-          if (type === "component") {
-            let d = descriptor;
-            if (typeof d === "undefined")
-              log("[NOT FOUND] descriptor is undefined");
-            while (d && d.id !== ROOT_DESCRIPTOR_ID) {
-              for (const binding of propertyBindings) {
-                if (binding.id === d.id) {
-                  log("[EARLY EXIT]");
-                  if (err)
-                    throw err;
-                  return result;
-                }
-              }
-              d = d.parent;
-            }
-          }
+    for (const { key, symbol } of reads) {
+      const existing = getBindings(type, symbol, key);
+      if (existing) {
+        const alreadyBound = existing.some((b) => b.id === descriptor.id && (b.type !== "attribute" || b.attributeName === attributeName));
+        if (alreadyBound) {
+          log("[EVAL]", "Binding exist", type, key);
+          continue;
+        }
+        if (type === "component" && isBoundThroughAncestor(descriptor, existing)) {
+          log("[EARLY EXIT]");
+          break;
         }
       }
-      let binding;
-      switch (type) {
-        case "type": {
-          const typeBinding = {
-            id: descriptor.id,
-            type,
-            key,
-            symbol,
-            descriptor,
-            updateFunction: () => typeUpdateFunction(descriptor)
-          };
-          binding = typeBinding;
-          break;
-        }
-        case "component": {
-          const componentBinding = {
-            id: descriptor.id,
-            type,
-            key,
-            symbol,
-            descriptor,
-            updateFunction: () => componentUpdateFunction(descriptor)
-          };
-          binding = componentBinding;
-          break;
-        }
-        case "attributes": {
-          const attributesBinding = {
-            id: descriptor.id,
-            type,
-            key,
-            symbol,
-            descriptor,
-            updateFunction: () => attributesUpdateFunction(descriptor)
-          };
-          binding = attributesBinding;
-          break;
-        }
-        case "attribute": {
-          const attributeBinding = {
-            id: descriptor.id,
-            type: "attribute",
-            attributeName: arg0 || "",
-            key,
-            symbol,
-            descriptor,
-            updateFunction: () => attributeUpdateFunction(descriptor, arg0 || "")
-          };
-          binding = attributeBinding;
-          break;
-        }
-        case "children": {
-          const childrenBinding = {
-            id: descriptor.id,
-            type: "children",
-            key,
-            symbol,
-            descriptor,
-            updateFunction: () => childrenUpdateFunction(descriptor)
-          };
-          binding = childrenBinding;
-          break;
-        }
-        default:
-          throw new Error(`Unknown binding type: ${type}`);
-      }
+      const binding = createBinding(descriptor, type, symbol, key, attributeName || "");
       log("[EVAL]", "Binding created", binding);
-      assert(!!binding, "Binding was not set");
       descriptor.bindings.push(binding);
       addBinding(binding);
     }
@@ -1195,7 +954,9 @@
       throw err;
     return result;
   }
-  function render(component, parent, options) {
+
+  // src/render/render.ts
+  function createDescriptor(component, parent) {
     const descriptor = {
       id: generateRandomId(),
       type: "static",
@@ -1213,13 +974,27 @@
     } else if (parent.renderErrorBoundary) {
       descriptor.renderErrorBoundary = parent.renderErrorBoundary;
     }
-    const appendImmediately = options && options.appendImmediately !== undefined ? options.appendImmediately : true;
+    return descriptor;
+  }
+  function mountSpec(descriptor, spec) {
+    descriptor.rendered = spec;
+    descriptor.node = createElement(spec);
+    if (spec.type === "textnode")
+      return;
+    const children = normalizeChildren(spec);
+    assert(Array.isArray(children), `Children of ${spec.type} should be an array`);
+    for (const child of children) {
+      descriptor.children.push(render(child, descriptor));
+    }
+  }
+  function render(component, parent, options) {
+    const descriptor = createDescriptor(component, parent);
+    const appendImmediately = options?.appendImmediately ?? true;
     group("RENDER");
     log("rendering", component, "in", parent);
     withErrorBoundary((descriptor) => {
-      let rendered = undefined;
+      let spec;
       if (typeof component === "function") {
-        log("its a function btw");
         if (appendImmediately) {
           descriptor.markerNode = new Comment(descriptor.id);
           parent.node.appendChild(descriptor.markerNode);
@@ -1227,102 +1002,44 @@
         descriptor.type = "dynamic";
         const result = evalAndBindUpdate(descriptor, component, "component");
         if (!isComponent(result)) {
-          log("its not a component");
           groupEnd();
-          rendered = undefined;
           descriptor.rendered = undefined;
-          return descriptor;
+          return;
         }
-        if (typeof result === "string" || typeof result === "object" && result.type === "textnode") {
-          log("its resulted as textnode", result);
-          if (typeof component === "object") {
-            rendered = result;
-          } else {
-            rendered = {
-              type: "textnode",
-              attrs: {},
-              children: result
-            };
-          }
+        if (typeof result === "string" || result.type === "textnode") {
+          spec = textSpec(result);
         } else {
-          log("its resulted as component", result);
-          rendered = {
-            type: result.type,
-            attrs: result.attrs || {},
-            children: result.children
-          };
+          spec = specOf(result);
           descriptor.lifecycleHook.onMount = result.lifecycleHook.value;
         }
-      } else if (typeof component === "string" || typeof component === "object" && component.type === "textnode") {
-        log("its a string", component);
-        if (typeof component === "object") {
-          rendered = component;
-        } else {
-          rendered = {
-            type: "textnode",
-            attrs: {},
-            children: component
-          };
-        }
+      } else if (typeof component === "string") {
+        spec = textSpec(component);
+      } else if (component.type === "textnode") {
+        spec = component;
       } else {
-        rendered = {
-          type: component.type,
-          attrs: component.attrs || {},
-          children: component.children
-        };
+        spec = specOf(component);
         descriptor.lifecycleHook.onMount = component.lifecycleHook.value;
-        log("component rendered", rendered);
       }
-      if (typeof rendered.type === "function") {
-        log("eval type");
-        rendered.type = evalAndBindUpdate(descriptor, rendered.type, "type");
-      }
-      if (typeof rendered.attrs === "function") {
-        log("eval attrs");
-        rendered.attrs = evalAndBindUpdate(descriptor, rendered.attrs, "attributes") || {};
-      }
-      if (typeof rendered.children === "function") {
-        log("eval children");
-        rendered.children = evalAndBindUpdate(descriptor, rendered.children, "children") || [];
-      }
-      rendered.attrs = { ...rendered.attrs };
-      for (const attr in rendered.attrs) {
-        if (typeof rendered.attrs[attr] === "function" && !attr.startsWith("on")) {
-          rendered.attrs[attr] = evalAndBindUpdate(descriptor, rendered.attrs[attr], "attribute", attr);
-        }
-      }
-      assert(typeof rendered.type !== "function", "Cannot proceed with function type");
-      assert(!!rendered.type, "Cannot render nullish element");
-      assert(typeof rendered.attrs !== "function", "Cannot proceed with function attributes");
-      assert(typeof rendered.children !== "function", "Cannot proceed with function children");
-      if (rendered.attrs) {
-        assert(Object.keys(rendered.attrs).every((k) => k.startsWith("on") || typeof rendered.attrs[k] !== "function"));
-      }
-      descriptor.rendered = rendered;
-      descriptor.node = createElement(descriptor.rendered);
-      if (descriptor.rendered.type !== "textnode") {
-        if (typeof descriptor.rendered.children === "string") {
-          descriptor.rendered.children = [descriptor.rendered.children];
-        }
-        log("rendering children", descriptor.rendered.children);
-        assert(Array.isArray(descriptor.rendered.children), `Children of ${descriptor.rendered.type} should be an array`);
-        for (const child of descriptor.rendered.children) {
-          descriptor.children.push(render(child, descriptor));
-        }
-      }
+      resolveSpec(spec, bound(descriptor), { childrenFallback: true });
+      mountSpec(descriptor, spec);
       if (appendImmediately) {
-        if (descriptor.type === "dynamic")
-          parent.node.insertBefore(descriptor.node, descriptor.markerNode);
-        else
-          parent.node.appendChild(descriptor.node);
-        if (typeof descriptor.lifecycleHook.onMount === "function") {
-          const result = descriptor.lifecycleHook.onMount();
-          if (typeof result === "function")
-            descriptor.lifecycleHook.onUnmount = result;
-        }
+        insertNode(parent.node, descriptor.node, descriptor.markerNode);
+        runMountHook(descriptor);
       }
     })(descriptor);
     groupEnd();
+    return descriptor;
+  }
+  function rerender(descriptor, value) {
+    const spec = specOf(value);
+    if (typeof value !== "string" && !descriptor.lifecycleHook.onMount) {
+      descriptor.lifecycleHook.onMount = value.lifecycleHook.value;
+    }
+    resolveSpec(spec, bound(descriptor), { lenient: true });
+    mountSpec(descriptor, spec);
+    assert(!!descriptor.markerNode, "Cannot insert dynamic component without a marker");
+    descriptor.parent.node.insertBefore(descriptor.node, descriptor.markerNode);
+    runMountHook(descriptor);
     return descriptor;
   }
 

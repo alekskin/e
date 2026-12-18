@@ -1,6 +1,6 @@
 import type { Component, ComponentDescriptor, StaticComponent, TextComponent } from '../types';
 import { DEFAULT_KEY } from '../constants';
-import { unbindAndDelete } from '../render/render';
+import { unbindAndDelete } from '../render/unmount';
 
 export function childrenToKeys(children: Array<Component>): Array<string | number> {
     const keysTracker = new Map();

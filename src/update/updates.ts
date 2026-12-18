@@ -1,163 +1,117 @@
-import type {
-    AttrValue,
-    ComponentDescriptor,
-    DefinedComponent,
-    Falsy,
-    ParentDescriptor,
-    TextComponent,
-} from '../types';
+import type { AttrValue, ComponentDescriptor, DefinedComponent, Falsy, TextComponent } from '../types';
 import { assert } from '../utils';
 import { createElement, isTextComponent, setOrUpdateAttribute } from '../render/dom';
 import { hasParentCaughtError, recoverComponent, withErrorBoundary } from '../render/error-boundary';
-import { evalAndBindUpdate, render, renderAndBindConditional, unbindAndDelete } from '../render/render';
+import { evalAndBindUpdate } from '../render/bind';
+import { render, rerender } from '../render/render';
+import { evaluateAttrs, isReactiveAttr, textSpec, unbound } from '../render/spec';
+import { unbindAndDelete } from '../render/unmount';
 import { childrenToKeys, updateChildrenOrder } from './reconcile';
 import * as debug from '../debug';
+
+/** If an error boundary is shown in place of the component, tries to render the component again */
+function recoverIfFailed(descriptor: ComponentDescriptor): boolean {
+    if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
+        recoverComponent(descriptor);
+        return true;
+    }
+    return false;
+}
+
+/** The component definition: the descriptor's component, or what its function returns now */
+function currentComponent(descriptor: ComponentDescriptor) {
+    return typeof descriptor.component === 'function' ? descriptor.component() : descriptor.component;
+}
 
 export const componentUpdateFunction = withErrorBoundary((descriptor: ComponentDescriptor) => {
     debug.group('[UPDATE] component');
     debug.info('descriptor', descriptor);
     assert(typeof descriptor.component === 'function', 'Cannot perform update on non-function-component');
 
-    if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
-        recoverComponent(descriptor);
-        return;
-    }
-
+    if (recoverIfFailed(descriptor)) return;
     if (hasParentCaughtError(descriptor)) return;
 
-    const rendered: DefinedComponent | Falsy =
-        typeof descriptor.component === 'function'
-            ? evalAndBindUpdate(descriptor, descriptor.component as () => DefinedComponent | Falsy, 'component')
-            : descriptor.component;
+    const rendered: DefinedComponent | Falsy = evalAndBindUpdate(descriptor, descriptor.component, 'component');
 
-    // component remains, check if it changed
     if (rendered && descriptor.rendered) {
-        if (typeof rendered === 'string') {
-            if (isTextComponent(descriptor.rendered)) {
-                debug.log('update text');
-                // update only text
-                (descriptor.rendered as TextComponent).children = rendered;
-                (descriptor.node as Text).data = rendered;
-                return;
-            } else {
-                debug.log('render text instead of a component');
-                const textNode = new Text(rendered);
-                descriptor.parent.node.replaceChild(textNode, descriptor.node);
-                descriptor.node = textNode;
-                descriptor.rendered = {
-                    type: 'textnode',
-                    attrs: {},
-                    children: rendered,
-                } as TextComponent;
-            }
-        } else {
-            if (typeof descriptor.rendered === 'string') {
-                // it was a component, now it's a text
-                // TODO: optimize
-                debug.log('Change from component to text');
-            } else {
-                debug.log('Update component');
-            }
-            // TODO: optimize:
-            // do comparisons and make an update, ...or maybe not?
-            unbindAndDelete(descriptor, { deleteMarker: false });
-            renderAndBindConditional(descriptor, rendered as DefinedComponent);
+        // component remains, check if it changed
+        if (typeof rendered === 'string' && isTextComponent(descriptor.rendered)) {
+            // update only text
+            (descriptor.rendered as TextComponent).children = rendered;
+            (descriptor.node as Text).data = rendered;
+            return;
         }
-        debug.groupEnd();
-        return;
-    }
 
-    // appeared
-    if (rendered && !descriptor.rendered) {
-        debug.log('Component appeared', 'rendered:', { ...descriptor.rendered });
-        renderAndBindConditional(descriptor, rendered as DefinedComponent);
-        debug.groupEnd();
-        return;
-    }
-
-    // disappeared
-    if (!rendered && descriptor.rendered) {
+        if (typeof rendered === 'string') {
+            // QUIRK (kept): children of the replaced element are not unbound
+            const textNode = new Text(rendered);
+            descriptor.parent.node.replaceChild(textNode, descriptor.node);
+            descriptor.node = textNode;
+            descriptor.rendered = textSpec(rendered);
+        } else {
+            // TODO: optimize: do comparisons and make an update, ...or maybe not?
+            unbindAndDelete(descriptor, { deleteMarker: false });
+            rerender(descriptor, rendered as DefinedComponent);
+        }
+    } else if (rendered) {
+        debug.log('Component appeared');
+        rerender(descriptor, rendered as DefinedComponent);
+    } else if (descriptor.rendered) {
         debug.log('Component removed');
         unbindAndDelete(descriptor, { deleteMarker: false });
-        debug.groupEnd();
-        return;
     }
+    // otherwise component remains non-rendered
 
     debug.groupEnd();
-    // here component remains non-rendered
 });
 
 export const typeUpdateFunction = withErrorBoundary((descriptor: ComponentDescriptor) => {
     debug.group('[UPDATE] Type');
     assert(descriptor.rendered, 'Cannot update type on falsy element');
 
-    if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
-        recoverComponent(descriptor);
-        return;
-    }
+    if (recoverIfFailed(descriptor)) return;
 
-    const component = typeof descriptor.component === 'function' ? descriptor.component() : descriptor.component;
-
+    const component = currentComponent(descriptor);
     assert(Boolean(component), 'Cannot perform type update on falsy component');
     assert(typeof component === 'object', 'Cannot perform type update on text node');
     assert(typeof component.type === 'function', 'Cannot update type with a static descriptor');
 
     const newType = component.type();
-
-    // type didn't change, no update needed
     if (newType === descriptor.rendered.type) {
-        debug.log('Type didnt change');
         debug.groupEnd();
         return;
     }
 
-    // TODO: separate rendering
-    // Or better consider NOT evaluating attributes but rather take them from descriptor
+    // TODO: Consider NOT evaluating attributes but rather take them from descriptor
     // if ther were updated, that updated would be registered and eventually taken care of
     const attributesRaw = typeof component.attrs === 'function' ? component.attrs() : component.attrs;
     const attrs = { ...(attributesRaw || {}) };
-    for (const attr in attrs) {
-        if (typeof attrs[attr] === 'function' && !attr.startsWith('on')) {
-            attrs[attr] = attrs[attr].call(attrs[attr]);
-        }
-    }
+    evaluateAttrs(attrs, unbound);
 
-    const newElem = createElement({ type: newType, attrs, children: undefined });
+    const newElem = createElement({ type: newType, attrs, children: undefined }) as HTMLElement;
     const prevElem = descriptor.node;
-    (newElem as HTMLElement).replaceChildren(...prevElem.childNodes);
+    newElem.replaceChildren(...prevElem.childNodes);
     descriptor.rendered.type = newType;
     descriptor.parent.node.replaceChild(newElem, prevElem);
     descriptor.node = newElem;
-    descriptor.children.forEach((d) => (d.parent.node = newElem));
-    debug.log('Type updated');
     debug.groupEnd();
 });
 
 export const attributesUpdateFunction = withErrorBoundary((descriptor: ComponentDescriptor) => {
     debug.log('[UPDATE] Attributes', descriptor);
 
-    if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
-        recoverComponent(descriptor);
-        return;
-    }
+    if (recoverIfFailed(descriptor)) return;
 
-    const component = typeof descriptor.component === 'function' ? descriptor.component() : descriptor.component;
+    const component = currentComponent(descriptor);
+    if (!component) return;
 
-    if (!component) {
-        debug.log('No component');
-        debug.groupEnd();
-        return;
-    }
     assert(typeof component === 'object', 'Cannot update attributes on a text component');
     assert(typeof component.attrs === 'function', 'Cannot perform attributes updates for static attrs');
 
     // TODO: check whether it should be silent return or assertion failure
-    if (!descriptor.rendered) {
-        debug.log('Nothing rendered');
-        debug.groupEnd();
-        return;
-    }
+    if (!descriptor.rendered) return;
 
+    // attributes that disappeared are reset to undefined
     const newAttributes: Record<string, AttrValue | (() => AttrValue)> = {};
     for (const prevAttr of Object.keys(descriptor.rendered.attrs)) {
         newAttributes[prevAttr] = undefined;
@@ -165,7 +119,7 @@ export const attributesUpdateFunction = withErrorBoundary((descriptor: Component
     Object.assign(newAttributes, component.attrs());
 
     for (const attr in newAttributes) {
-        if (typeof newAttributes[attr] === 'function' && !attr.startsWith('on')) {
+        if (isReactiveAttr(attr, newAttributes[attr])) {
             newAttributes[attr] = evalAndBindUpdate(
                 descriptor,
                 newAttributes[attr] as () => AttrValue,
@@ -175,12 +129,10 @@ export const attributesUpdateFunction = withErrorBoundary((descriptor: Component
         }
 
         if (newAttributes[attr] !== descriptor.rendered.attrs[attr]) {
-            debug.log('Update attribute', attr);
             setOrUpdateAttribute(descriptor.node, attr, newAttributes[attr], descriptor.rendered.attrs[attr]);
             descriptor.rendered.attrs[attr] = newAttributes[attr];
         }
     }
-    debug.groupEnd();
 });
 
 export const attributeUpdateFunction = withErrorBoundary((descriptor: ComponentDescriptor, attribute: string) => {
@@ -188,50 +140,30 @@ export const attributeUpdateFunction = withErrorBoundary((descriptor: ComponentD
     assert(!!descriptor.rendered, 'Cannot perform attribute update on non-existent component');
     assert(descriptor.rendered.type !== 'textnode', 'Cannot update attributes on a text component');
 
-    if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
-        recoverComponent(descriptor);
-        return;
-    }
+    if (recoverIfFailed(descriptor)) return;
 
-    const component = typeof descriptor.component === 'function' ? descriptor.component() : descriptor.component;
-
+    const component = currentComponent(descriptor);
     assert(typeof component === 'object', 'Cannot update attributes on a plain or non-existent component');
 
     const attrs = typeof component.attrs === 'function' ? component.attrs() : component.attrs;
-
     assert(typeof attrs[attribute] === 'function', `Cannot perform static attribute "${attribute}" update`);
-    const attributeValue: AttrValue = attrs[attribute]();
 
-    // no updates
-    if (attributeValue === descriptor.rendered.attrs[attribute]) {
-        debug.log('Attribute didnt change');
-        debug.groupEnd();
-        return;
+    const attributeValue: AttrValue = attrs[attribute]();
+    const prevValue = descriptor.rendered.attrs[attribute];
+    if (attributeValue !== prevValue) {
+        setOrUpdateAttribute(descriptor.node, attribute, attributeValue, prevValue);
+        descriptor.rendered.attrs[attribute] = attributeValue;
     }
-    setOrUpdateAttribute(descriptor.node, attribute, attributeValue, descriptor.rendered.attrs[attribute]);
-    descriptor.rendered.attrs[attribute] = attributeValue;
-    debug.log('Attribute updated');
     debug.groupEnd();
 });
 
 export const childrenUpdateFunction = withErrorBoundary((descriptor: ComponentDescriptor) => {
     debug.group('[UPDATE] Children', descriptor);
 
-    if (descriptor.rendered && descriptor.rendered.errorBoundaryRendered) {
-        recoverComponent(descriptor);
-        return;
-    }
+    if (recoverIfFailed(descriptor)) return;
 
-    const component = typeof descriptor.component === 'function' ? descriptor.component() : descriptor.component;
-
-    if (!component) {
-        debug.log('No component');
-        debug.groupEnd();
-        return;
-    }
-
-    if (!descriptor.rendered) {
-        debug.log('Nothing rendered');
+    const component = currentComponent(descriptor);
+    if (!component || !descriptor.rendered) {
         debug.groupEnd();
         return;
     }
@@ -243,35 +175,22 @@ export const childrenUpdateFunction = withErrorBoundary((descriptor: ComponentDe
     if (typeof newChildren === 'string') newChildren = [newChildren];
     if (!newChildren) newChildren = [];
 
-    debug.log('new children', newChildren);
-    debug.log(
-        'prev children',
-        descriptor.children.map((c) => c.rendered),
+    const prevDescriptors = descriptor.children;
+    const prevKeys = childrenToKeys(prevDescriptors.map((d) => d.component));
+    const newKeys = childrenToKeys(newChildren);
+
+    // reuse descriptors with the same key, render the new ones (inserted by updateChildrenOrder)
+    const prevByKey = new Map(prevDescriptors.map((d, i) => [prevKeys[i], d]));
+    const newDescriptors: ComponentDescriptor[] = newChildren.map(
+        (child, i) => prevByKey.get(newKeys[i]) || render(child, descriptor, { appendImmediately: false }),
     );
 
-    const prevDescriptors = descriptor.children;
-    const prevDescriptorsKeys = childrenToKeys(descriptor.children.map((d) => d.component));
-    const newChildrenKeys = childrenToKeys(newChildren);
-
-    const prevDescriptorsByKey = prevDescriptors.reduce((m, d, i) => {
-        const key = prevDescriptorsKeys[i];
-        m.set(key, d);
-        return m;
-    }, new Map<string | number, ComponentDescriptor>());
-
-    const newDescriptors = newChildren.map((nc, i) => {
-        const key = newChildrenKeys[i];
-        const prev = prevDescriptorsByKey.get(key);
-        if (prev) return prev;
-        return render(nc, descriptor as ParentDescriptor, { appendImmediately: false });
-    });
-
-    const oldOrder = prevDescriptors.map((descriptor, i) => ({ key: prevDescriptorsKeys[i], descriptor }));
-    const newOrder = newDescriptors.map((descriptor, i) => ({ key: newChildrenKeys[i], descriptor }));
-
-    updateChildrenOrder(descriptor, oldOrder, newOrder);
+    updateChildrenOrder(
+        descriptor,
+        prevDescriptors.map((d, i) => ({ key: prevKeys[i], descriptor: d })),
+        newDescriptors.map((d, i) => ({ key: newKeys[i], descriptor: d })),
+    );
 
     descriptor.children = newDescriptors;
-    debug.log('Children updated', prevDescriptors, newChildren);
     debug.groupEnd();
 });
